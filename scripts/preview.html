@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><body style="margin:0;background:#0b0f03">
+<canvas id="c" width="1280" height="900" style="image-rendering:pixelated"></canvas>
+<script type="module">
+import { CHARACTERS } from '../src/data/characters.js';
+import { BODIES, defaultBuild } from '../src/data/vehicles.js';
+import { portraitPX, vehiclePX, iconPX, boxPX, gliderPX } from '../src/gfx/art.js';
+import { ITEM_IDS, ITEMS } from '../src/data/items.js';
+import { pxText, PX } from '../src/gfx/pixel.js';
+const c = document.getElementById('c').getContext('2d');
+c.imageSmoothingEnabled=false;
+c.fillStyle='#141a04'; c.fillRect(0,0,1280,900);
+const lab=(t,x,y,col='#e1ff00',s=2)=>{const p=new PX(t.length*6,8);pxText(p,0,0,t,col);c.drawImage(p.canvas(s),x,y);};
+CHARACTERS.forEach((ch,i)=>{ c.drawImage(portraitPX(ch.id).canvas(4), 16+i*156, 16); lab(ch.name,16+i*156,150,ch.color); });
+BODIES.forEach((b,i)=>{ const ch=CHARACTERS[i]; const v=vehiclePX(ch.id,{...defaultBuild(ch.id), body:b.id});
+  const x=16+(i%4)*310, y=200+Math.floor(i/4)*130; c.drawImage(v.canvas(4),x,y+22); lab(b.name,x,y); });
+const cols=['#e1ff00','#ff6ec7','#3a7bff','#5ef0ff','#ff5a4e','#ffb02e','#c9a2ff','#f7ffd8','#2bd67b','#1d1d1d'];
+cols.forEach((col,i)=>{ const v=vehiclePX('konstanza',{...defaultBuild('konstanza'), body:'tata', color:col, decal:['none','stripes','flames','flowers','stars','checker'][i%6], spoiler:['bajo','none','alto'][i%3], wheels:['calle','tierra','slick','mini'][i%4]}); c.drawImage(v.canvas(3),16+i*124,470); });
+ITEM_IDS.forEach((id,i)=>{ c.drawImage(iconPX(id).canvas(4), 16+i*104, 560); lab(ITEMS[id].name, 16+i*104, 632, '#f7ffd8', 1); });
+c.drawImage(boxPX(0).canvas(4),16,680); c.drawImage(boxPX(1).canvas(4),80,680); c.drawImage(gliderPX('#ff6ec7').canvas(4),160,660);
+window.done=true;
+</script></body></html>
