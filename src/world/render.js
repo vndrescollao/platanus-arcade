@@ -95,15 +95,19 @@ export function drawFeatureVis(ctx, f) {
         ctx.strokeRect(f.x0 + U, f.y0 + U, f.x1 - f.x0 - 2 * U, f.y1 - f.y0 - 2 * U);
       }
       break;
+    case 'sandbar':
+      drawShape(ctx, f, MC.sand);
+      break;
+    case 'lawn':
+      drawShape(ctx, f, MC.park);
+      ctx.strokeStyle = MC.curb; ctx.lineWidth = 2 * U;
+      ctx.beginPath(); f.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();
+      break;
     case 'park':
       drawShape(ctx, f, MC.park);
       if (f.foro && f.kind === 'rect') {
         ctx.fillStyle = MC.mow1;
         for (let x = f.x0; x < f.x1; x += 10) ctx.fillRect(x, f.y0, 5, f.y1 - f.y0);
-      }
-      if (f.lawn) {
-        ctx.strokeStyle = MC.curb; ctx.lineWidth = 2 * U;
-        ctx.beginPath(); f.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.stroke();
       }
       break;
     case 'plaza':
@@ -134,7 +138,7 @@ export function drawFeatureVis(ctx, f) {
         ctx.beginPath(); ctx.arc(f.x, f.y, f.r - U, 0, Math.PI * 2); ctx.stroke();
       }
       break;
-    case 'pave': {
+    case 'walk': case 'pave': {
       // Senderos de parque en maicillo; galería y andén en baldosa.
       const urban = f.gallery || f.name === 'ANDÉN';
       drawShape(ctx, f, urban ? MC.pave : MC.maicillo);
@@ -142,7 +146,7 @@ export function drawFeatureVis(ctx, f) {
       if (f.kind === 'line' && urban) drawShape(ctx, { ...f, width: Math.max(U * 2, f.width - 8 * U) }, MC.pave);
       break;
     }
-    case 'water':
+    case 'water': case 'lagoon':
       if (f.kind === 'rect') {
         drawShape(ctx, f, MC.waterD);
         // Bajíos claros junto a las riberas y una corriente más honda al centro.
@@ -221,7 +225,7 @@ function strokeOffset(ctx, pts, off, style, lw) {
 
 // ---------- Sombras (máscara) ----------
 function shadowOf(ctx, f) {
-  if (f.type === 'building') {
+  if (f.type === 'building' || f.type === 'bldg') {
     const h = f.h || 4;
     const ox = Math.min(10, h * SUN[0]), oy = Math.min(8, h * SUN[1]);
     if (f.kind === 'rect') {
@@ -243,7 +247,7 @@ function shadowOf(ctx, f) {
     if (f.campanil) { ctx.beginPath(); ctx.moveTo(f.x + 5, f.y - 5); ctx.lineTo(f.x + 5 + 14, f.y - 5 + 11); ctx.lineTo(f.x + 5 + 14, f.y + 5 + 11); ctx.lineTo(f.x - 5 + 14, f.y + 5 + 11); ctx.lineTo(f.x - 5, f.y + 5); ctx.closePath(); ctx.fill(); }
     else if (f.mirador) { ctx.beginPath(); ctx.arc(f.x + 3, f.y + 2.5, f.r + 0.5, 0, Math.PI * 2); ctx.fill(); }
     else if (f.pillar) { ctx.fillRect(f.x - 2 + 1, f.y - 3 + 1, 5, 7); }
-  } else if (f.type === 'fountain') {
+  } else if (f.type === 'fountain' || f.type === 'basin') {
     ctx.beginPath(); ctx.arc(f.x + 0.8, f.y + 0.8, f.r, 0, Math.PI * 2); ctx.fill();
   } else if (f.type === 'deco' && f.d === 'arch') {
     ctx.fillRect(f.x - 13 + 4, f.y - 5 + 3, 26, 10);
@@ -393,9 +397,14 @@ function drawCathedral(P, f) {
   P.rect(f.x0, f.y0, f.x1, f.y1, MC.plaza);
   for (let x = f.x0; x < f.x1; x += 3) P.rect(x, f.y0, x + U, f.y1, MC.plaza1);
   const cy = (f.y0 + f.y1) / 2;
+  // edificios de la misma manzana, al norte y al sur del templo
+  const lw = (f.x1 - f.x0) / 3;
+  for (let i = 0; i < 3; i++) for (const [ya, yb] of [[f.y0, f.y0 + 18], [f.y1 - 18, f.y1]]) {
+    drawBuilding(P, { kind: 'rect', x0: f.x0 + i * lw + 1, y0: ya + 1, x1: f.x0 + (i + 1) * lw - 1, y1: yb - 1, style: i === 1 ? 'tile' : 'flat', tone: i + (ya > cy ? 2 : 0) });
+  }
   const nave = [f.x0 + 6, cy - 10, f.x1 - 18, cy + 10];
   const tx = f.x0 + (f.x1 - f.x0) * 0.36;
-  const trans = [tx - 8, f.y0 + 1, tx + 8, f.y1 - 1];
+  const trans = [tx - 8, cy - 24, tx + 8, cy + 24];
   const roof = (x0, y0, x1, y1, horiz) => {
     P.rect(x0, y0, x1, y1, '#3a4250');
     if (horiz) {
@@ -613,7 +622,7 @@ export function drawSpecial(ctx, sp) {
 }
 
 // Gestor de trozos para Phaser.
-const LOW = new Set(['ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'dirt']);
+const LOW = new Set(['walk', 'lagoon', 'sandbar', 'lawn', 'ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'dirt']);
 
 export class ChunkRenderer {
   constructor(scene, world, track, layerDepth = 0) {
@@ -634,7 +643,7 @@ export class ChunkRenderer {
     this.shadowCtx = this.shadowCv.getContext('2d', { willReadFrequently: true });
     for (const f of world.features) {
       // margen para copas de árboles y sombras que sobresalen de la caja de colisión
-      const pad = f.canopy ? f.canopy * 1.6 + 1 : f.type === 'building' ? 11 : f.type === 'tower' ? 16 : 0;
+      const pad = f.canopy ? f.canopy * 1.6 + 1 : f.type === 'building' || f.type === 'bldg' ? 11 : f.type === 'tower' ? 16 : 0;
       const cx0 = Math.floor((f.bb[0] - pad) / CHUNK), cy0 = Math.floor((f.bb[1] - pad) / CHUNK);
       const cx1 = Math.floor((f.bb[2] + pad) / CHUNK), cy1 = Math.floor((f.bb[3] + pad) / CHUNK);
       if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > 400) { this.big.push(f); continue; }
@@ -704,6 +713,7 @@ export class ChunkRenderer {
     for (const f of list) {
       if (f.bb[2] < x0 - 20 || f.bb[0] > x1 + 10 || f.bb[3] < y0 - 20 || f.bb[1] > y1 + 10) continue;
       if (f.type === 'label') { labels.push(f); continue; }
+      if (f.hidden) continue;
       if (f.type === 'deco') {
         if (f.d === 'stree' || f.d === 'car' || f.d === 'boat' || f.d === 'lamp') { if (!this.clearOfTrack(f, f.d === 'stree' ? f.canopy || 3 : f.d === 'car' ? 2.4 : 0.3)) continue; }
         if (f.d === 'stree') shadowOf(sctx, f);
@@ -712,7 +722,7 @@ export class ChunkRenderer {
         continue;
       }
       if (f.bb[2] >= x0 && f.bb[0] <= x1 && f.bb[3] >= y0 && f.bb[1] <= y1 && LOW.has(f.type)) drawFeatureVis(ctx, f);
-      if (f.type === 'building' || f.type === 'tree' || f.type === 'tower' || f.type === 'fountain' || f.type === 'rail') {
+      if (f.type === 'building' || f.type === 'bldg' || f.type === 'tree' || f.type === 'tower' || f.type === 'fountain' || f.type === 'basin' || f.type === 'rail') {
         shadowOf(sctx, f);
         high.push(f);
       } else if (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier') high.push(f);
@@ -733,7 +743,7 @@ export class ChunkRenderer {
     ctx.putImageData(img, 0, 0);
     // Capa alta en píxeles enteros: vías, edificios, hitos, árboles (de norte a sur, para que se solapen bien).
     const P = new PixelPainter(ctx, x0, y0);
-    const order = (f) => (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier' ? 0 : f.type === 'deco' && (f.d === 'zebra' || f.d === 'flowers') ? 1 : f.type === 'deco' && (f.d === 'car' || f.d === 'reed' || f.d === 'boat' || f.d === 'lily') ? 2 : f.type === 'building' ? 3 : f.type === 'rail' ? 4 : 5);
+    const order = (f) => (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier' ? 0 : f.type === 'deco' && (f.d === 'zebra' || f.d === 'flowers') ? 1 : f.type === 'deco' && (f.d === 'car' || f.d === 'reed' || f.d === 'boat' || f.d === 'lily') ? 2 : f.type === 'building' || f.type === 'bldg' ? 3 : f.type === 'rail' ? 4 : 5);
     high.sort((a, b) => order(a) - order(b) || ((a.y ?? a.bb[1]) - (b.y ?? b.bb[1])));
     for (const f of high) this.paintHigh(P, f);
     // Fuera del circuito: trama oscura y valla.
@@ -754,7 +764,7 @@ export class ChunkRenderer {
 
   paintHigh(P, f) {
     switch (f.type) {
-      case 'building': drawBuilding(P, f); break;
+      case 'building': case 'bldg': drawBuilding(P, f); break;
       case 'tree': case 'deco':
         if (f.type === 'tree' || f.d === 'stree') {
           const v = Math.floor(hash(f.x, f.y) * 3);
@@ -769,7 +779,7 @@ export class ChunkRenderer {
         else if (f.d === 'arch') drawArchLintel(P, f);
         break;
       case 'tower': drawTower(P, f); break;
-      case 'fountain': drawFountain(P, f); break;
+      case 'fountain': case 'basin': drawFountain(P, f); break;
       case 'raildeck': drawRaildeck(P, f); break;
       case 'railway': drawRailway(P, f); break;
       case 'pier': drawPier(P, f); break;
@@ -938,7 +948,7 @@ export function drawOverview(world, scale, x0 = 0, y0 = 0, w = 2700, h = 3300) {
     if (f.type === 'label' || f.type === 'contour' || f.type === 'deco') continue;
     if (f.type === 'forest') { drawShape(ctx, f, MC.forestHi); continue; }
     if (f.type === 'tree') { ctx.fillStyle = MC.tree0; ctx.fillRect(f.x - 2, f.y - 2, 4, 4); continue; }
-    if (f.type === 'building') { drawShape(ctx, f, '#8a8678'); continue; }
+    if (f.type === 'building' || f.type === 'bldg') { drawShape(ctx, f, '#8a8678'); continue; }
     if (f.type === 'road' || f.type === 'bridge') { drawShape(ctx, { ...f, width: Math.max(f.width, 1.2 / scale) }, MC.curb); continue; }
     drawFeatureVis(ctx, f);
   }

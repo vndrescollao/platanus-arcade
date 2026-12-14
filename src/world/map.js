@@ -26,7 +26,8 @@ export const RIVER = { y0: 2320, y1: 2940 };
 export function buildWorld() {
   const F = [];
   const roads = []; // segmentos para evitar árboles sobre calles
-  const R = rng(20260214);
+  const R = rng(20260214); // geometría con colisión: no agregar llamadas (cambiaría la rejilla de los circuitos)
+  const D = rng(77031); // sólo decoración
 
   const bbox = (pts, pad = 0) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -65,9 +66,12 @@ export function buildWorld() {
   // Isla de arena entre los puentes (atajo del circuito 2)
   poly('sand', [[700, 2778], [745, 2765], [800, 2772], [806, 2830], [790, 2868], [730, 2872], [700, 2850]], 1, { island: true });
   // Lagunas
-  poly('water', ellipse(520, 520, 95, 62, 28), 2, { name: 'LAGUNA TRES PASCUALAS' });
-  poly('water', ellipse(2470, 470, 70, 48, 24), 2, { name: 'LAGUNA LO GALINDO' });
-  poly('water', ellipse(520, 3150, 120, 70, 28), 2, { name: 'LAGUNA CHICA' });
+  poly('water', ellipse(520, 520, 95, 62, 28), 1, { name: 'LAGUNA TRES PASCUALAS' });
+  poly('lagoon', ellipse(520, 520, 95, 62, 28), 2);
+  poly('water', ellipse(2470, 470, 70, 48, 24), 1, { name: 'LAGUNA LO GALINDO' });
+  poly('lagoon', ellipse(2470, 470, 70, 48, 24), 2);
+  poly('water', ellipse(520, 3150, 120, 70, 28), 1, { name: 'LAGUNA CHICA' });
+  poly('lagoon', ellipse(520, 3150, 120, 70, 28), 2);
 
   // Parque Ecuador (entre Víctor Lamas y el cerro)
   rect('park', 1668, 660, 1790, 2250, 1, { name: 'PARQUE ECUADOR' });
@@ -98,16 +102,22 @@ export function buildWorld() {
         rect('plaza', x0, y0, x1, y1, 2, { name: 'PLAZA DE LA INDEPENDENCIA', mainPlaza: true });
         const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, V = (x1 - x0) / 2 - 9, m = 22;
         const rots = [[1, 0, 0, 1], [0, -1, 1, 0], [-1, 0, 0, -1], [0, 1, -1, 0]];
+        // Prados, palmeras de los prados y flores son sólo decorativos: el atajo se maneja igual que antes.
         for (const [a, b, c, d] of rots) {
           const tri = [[-(V - m), -V], [V - m, -V], [0, -m]].map(([u, v]) => [cx + a * u + b * v, cy + c * u + d * v]);
-          poly('park', tri, 2, { lawn: true });
-          const [ux, uy] = [cx + b * -(V - 8), cy + d * -(V - 8)];
-          circle('tree', ux, uy, 0.9, 7, { canopy: 4.4, sp: 'palm' });
+          poly('lawn', tri, 2);
           for (const s2 of [-1, 1]) {
             const px = cx + a * s2 * (V - m - 6) + b * -(V - 4), py = cy + c * s2 * (V - m - 6) + d * -(V - 4);
-            circle('tree', px, py, 0.9, 7, { canopy: 3.6, sp: 'palm' });
+            deco('stree', px, py, { canopy: 3.6, sp: 'palm', r: 6 });
           }
           deco('flowers', cx + b * -(m + 7), cy + d * -(m + 7), { w: 6, h: 6, seed: 3 + a + c * 2 });
+        }
+        // Anillo de palmeras (con colisión, igual que el anillo de árboles original)
+        for (let a = 0; a < 16; a++) {
+          const t = (a / 16) * Math.PI * 2;
+          const tx = cx + Math.cos(t) * 40, ty = cy + Math.sin(t) * 40;
+          if (Math.abs(Math.cos(t) + Math.sin(t)) < 0.35) continue; // deja libre la diagonal NE-SO del atajo
+          circle('tree', tx, ty, 0.9, 7, { canopy: 3.2, sp: 'palm' });
         }
         circle('fountain', cx, cy, 7, 7, { ceres: true });
         for (let k = 0; k < 8; k++) {
@@ -118,8 +128,7 @@ export function buildWorld() {
       }
       rect('sidewalk', x0, y0, x1, y1, 2);
       if (key === 'FREIRE|ANÍBAL PINTO') {
-        rect('building', x0 + 4, y0 + 24, x1 - 4, y1 - 24, 3, { h: 14, name: 'CATEDRAL', cathedral: true });
-        lots(x0 + 3, y0 + 3, x1 - 3, y0 + 20); lots(x0 + 3, y1 - 20, x1 - 3, y1 - 3);
+        rect('building', x0 + 4, y0 + 4, x1 - 4, y1 - 4, 3, { h: 14, name: 'CATEDRAL', cathedral: true });
         streetTrees(x0, y0, x1, y1);
         continue;
       }
@@ -127,30 +136,31 @@ export function buildWorld() {
       streetTrees(x0, y0, x1, y1);
     }
   }
-  function lots(x0, y0, x1, y1, area = 'centro') {
-    const nx = 3 + Math.floor(R() * 2), ny = y1 - y0 < 30 ? 1 : 3 + Math.floor(R() * 2);
+  function lots(x0, y0, x1, y1) {
+    // Misma secuencia de R() que la versión original: la geometría (y la colisión) no cambia.
+    const nx = 3 + Math.floor(R() * 2), ny = 3 + Math.floor(R() * 2);
     const gx = (x1 - x0) / nx, gy = (y1 - y0) / ny;
-    const yard = [];
     for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) {
       const bx0 = x0 + a * gx + 1, by0 = y0 + b * gy + 1, bx1 = x0 + (a + 1) * gx - 1, by1 = y0 + (b + 1) * gy - 1;
-      const inner = a > 0 && a < nx - 1 && b > 0 && b < ny - 1;
-      if (R() < (inner ? 0.3 : 0.06)) { yard.push([(bx0 + bx1) / 2, (by0 + by1) / 2]); continue; } // patio interior
-      const v = R();
+      if (R() < 0.08) { // patio / estacionamiento (decorativo)
+        const x = (bx0 + bx1) / 2, y = (by0 + by1) / 2;
+        if (D() < 0.5) deco('stree', x, y, { canopy: 3 + D() * 1.5, sp: D() < 0.15 ? 'rose' : 'platano', r: 6 });
+        else for (let k = -2; k <= 2; k++) if (D() < 0.7) deco('car', x + k * 2.6, y, { c: Math.floor(D() * 8), vert: true, r: 4 });
+        continue;
+      }
+      R(); R(); R(); // altura, tono y ventanas de la versión original
+      const v = D();
       // Centro: hormigón de 3 a 12 pisos, algunas casonas de teja y techos de zinc.
       const style = v < 0.62 ? 'flat' : v < 0.8 ? 'tile' : v < 0.96 ? 'zinc' : 'garden';
-      const h = style === 'flat' ? 6 + Math.floor(R() * R() * 34) : 4 + Math.floor(R() * 4);
-      rect('building', bx0, by0, bx1, by1, 3, { h, style, tone: Math.floor(R() * 4) });
-    }
-    for (const [x, y] of yard) {
-      if (R() < 0.55) circle('tree', x, y, 0.9, 7, { canopy: 3 + R() * 1.5, sp: R() < 0.15 ? 'rose' : 'platano' });
-      else for (let k = -2; k <= 2; k++) if (R() < 0.7) deco('car', x + k * 2.6, y, { c: Math.floor(R() * 8), vert: true, r: 4 });
+      const h = style === 'flat' ? 6 + Math.floor(D() * D() * 34) : 4 + Math.floor(D() * 4);
+      rect('building', bx0, by0, bx1, by1, 3, { h, style, tone: Math.floor(D() * 4) });
     }
   }
   // Árboles de vereda (plátanos orientales), sólo decorativos.
   function streetTrees(x0, y0, x1, y1, step = 13) {
-    const tr = (x, y) => deco('stree', x, y, { canopy: 2.6 + R() * 0.9, sp: R() < 0.06 ? 'rose' : 'platano', v: Math.floor(R() * 4), r: 5 });
-    for (let x = x0 + 8; x < x1 - 6; x += step) { if (R() < 0.8) tr(x, y0 + 1.4); if (R() < 0.8) tr(x, y1 - 1.4); }
-    for (let y = y0 + 8; y < y1 - 6; y += step) { if (R() < 0.8) tr(x0 + 1.4, y); if (R() < 0.8) tr(x1 - 1.4, y); }
+    const tr = (x, y) => deco('stree', x, y, { canopy: 2.6 + D() * 0.9, sp: D() < 0.06 ? 'rose' : 'platano', v: Math.floor(D() * 4), r: 5 });
+    for (let x = x0 + 8; x < x1 - 6; x += step) { if (D() < 0.8) tr(x, y0 + 1.4); if (D() < 0.8) tr(x, y1 - 1.4); }
+    for (let y = y0 + 8; y < y1 - 6; y += step) { if (D() < 0.8) tr(x0 + 1.4, y); if (D() < 0.8) tr(x1 - 1.4, y); }
   }
   // Franja Prat–Costanera (Barrio Estación)
   rect('plaza', 946, 2168, 1054, 2252, 2, { name: 'PLAZA ESTACIÓN' });
@@ -222,9 +232,8 @@ export function buildWorld() {
     for (let y = 3008; y < 3230; y += 30) {
       for (const dx of [12, 52]) {
         if (Math.hypot(x + dx + 15 - 520, y + 10 - 3150) < 140) continue;
-        if (R() < 0.12) { circle('tree', x + dx + 11, y + 10, 0.9, 7, { canopy: 3.5 + R() * 2, sp: R() < 0.3 ? 'rose' : 'platano' }); continue; }
-        const hw = 22 + Math.floor(R() * 6), hh = 14 + Math.floor(R() * 5), ox = Math.floor(R() * (30 - hw));
-        rect('building', x + dx - 4 + ox, y + 1, x + dx - 4 + ox + hw, y + 1 + hh, 3, { h: 4, style: R() < 0.7 ? 'tile' : 'zinc', tone: Math.floor(R() * 4), house: true });
+        const v = R();
+        rect('building', x + dx - 4, y, x + dx + 26, y + 20, 3, { h: 4, style: v < 0.5 ? 'tile' : D() < 0.6 ? 'zinc' : 'tile', tone: Math.floor(D() * 4), house: true });
       }
     }
   }
@@ -257,10 +266,10 @@ export function buildWorld() {
   // ---------- Universidad de Concepción: Arco de Medicina, Campanil y Foro ----------
   const UDEC_B = [[1930, 368, 2070, 404], [1930, 582, 2070, 606], [1760, 300, 1860, 382], [2120, 300, 2260, 400], [2120, 460, 2260, 560], [1762, 480, 1850, 578], [1720, 588, 1746, 617], [1720, 633, 1746, 662]];
   const inUdec = (x, y) => UDEC_B.some(([a, b, c, d]) => x > a - 5 && x < c + 5 && y > b - 5 && y < d + 5);
-  UDEC_B.forEach(([a, b, c, d], i) => rect('building', a, b, c, d, 3, { h: i >= 6 ? 14 : 10 + (i % 3) * 3, style: 'udec', arcoMed: i >= 6 }));
+  UDEC_B.forEach(([a, b, c, d], i) => rect('bldg', a, b, c, d, 3, { h: i >= 6 ? 14 : 10 + (i % 3) * 3, style: 'udec', arcoMed: i >= 6 }));
   deco('arch', 1733, 625, { r: 20 });
   rect('park', 1915, 445, 2085, 565, 2, { foro: true, name: 'FORO' });
-  line('pave', [[1915, 440], [2085, 440], [2085, 570], [1915, 570], [1915, 440]], 4, 4);
+  line('walk', [[1915, 440], [2085, 440], [2085, 570], [1915, 570], [1915, 440]], 4, 4);
   for (let x = 1925; x < 2080; x += 22) { deco('stree', x, 432, { canopy: 3.4, sp: 'jaca', r: 5 }); deco('stree', x, 578, { canopy: 3.4, sp: 'jaca', r: 5 }); }
   deco('flowers', 2000, 505, { w: 30, h: 10, seed: 2, round: true });
   // Rotonda del Arco: jardín con flores
@@ -273,11 +282,11 @@ export function buildWorld() {
     ellipse(1650, 2640, 150, 32, 18), ellipse(2150, 2480, 110, 22, 16), ellipse(1980, 2800, 160, 26, 18), ellipse(160, 2700, 90, 24, 14), ellipse(1450, 2880, 70, 16, 12),
   ];
   for (const b of bars) {
-    poly('sand', b, 1, { island: true });
+    poly('sandbar', b, 1);
     const [x0, y0, x1, y1] = [Math.min(...b.map((p) => p[0])), Math.min(...b.map((p) => p[1])), Math.max(...b.map((p) => p[0])), Math.max(...b.map((p) => p[1]))];
     for (let k = 0; k < (x1 - x0) / 9; k++) {
-      const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0);
-      if (pointInPoly(x, y, b) && Math.hypot((x - (x0 + x1) / 2) / (x1 - x0), (y - (y0 + y1) / 2) / (y1 - y0)) < 0.32) deco('stree', x, y, { canopy: 1.6 + R() * 1.4, sp: 'bush', v: k, r: 4 });
+      const x = x0 + D() * (x1 - x0), y = y0 + D() * (y1 - y0);
+      if (pointInPoly(x, y, b) && Math.hypot((x - (x0 + x1) / 2) / (x1 - x0), (y - (y0 + y1) / 2) / (y1 - y0)) < 0.32) deco('stree', x, y, { canopy: 1.6 + D() * 1.4, sp: 'bush', v: k, r: 4 });
       else if (pointInPoly(x, y, b)) deco('reed', x, y, { v: k });
     }
   }
@@ -286,15 +295,15 @@ export function buildWorld() {
   for (const [cx, cy, rx, ry] of [[520, 520, 95, 62], [2470, 470, 70, 48], [520, 3150, 120, 70]]) {
     const n = Math.floor((rx + ry) / 3.2);
     for (let k = 0; k < n; k++) {
-      const t = (k / n) * Math.PI * 2 + R() * 0.05, j = 0.9 + R() * 0.12;
+      const t = (k / n) * Math.PI * 2 + D() * 0.05, j = 0.9 + D() * 0.12;
       if (cx === 520 && cy === 520 && Math.abs(t - Math.PI / 2) < 0.12) continue;
       deco('reed', cx + Math.cos(t) * rx * j, cy + Math.sin(t) * ry * j, { v: k });
-      if (k % 3 === 0) { const j2 = 0.62 + R() * 0.18; deco('lily', cx + Math.cos(t + 0.1) * rx * j2, cy + Math.sin(t + 0.1) * ry * j2, { v: k }); }
+      if (k % 3 === 0) { const j2 = 0.62 + D() * 0.18; deco('lily', cx + Math.cos(t + 0.1) * rx * j2, cy + Math.sin(t + 0.1) * ry * j2, { v: k }); }
     }
   }
   rect('pier', 516, 540, 524, 586, 4);
   // ---------- Parque Ecuador ----------
-  circle('fountain', 1745, 1380, 6, 7, { basin: true });
+  circle('basin', 1745, 1380, 6, 7);
   for (let y = 760; y < 2200; y += 85) deco('flowers', 1748 + ((y / 85) % 2) * 14, y, { w: 10, h: 7, seed: Math.floor(y / 85), round: true });
   for (let k = 0; k < 8; k++) { const t = (k / 8) * Math.PI * 2; deco('flowers', 1745 + Math.cos(t) * 13, 1380 + Math.sin(t) * 13, { w: 4, h: 4, seed: k, round: true }); }
   // Costanera: palmeras, faroles y flores
@@ -317,46 +326,48 @@ export function buildWorld() {
   for (const [, x, w] of XST) {
     for (let j = 0; j < YST.length - 1; j++) {
       const ya = YST[j][1] + YST[j][2] / 2 + 8, yb = YST[j + 1][1] - YST[j + 1][2] / 2 - 8;
-      for (const side of [-1, 1]) for (let y = ya; y < yb; y += 5.4) if (R() < 0.42 && Math.hypot(x - ROTONDA.x, y - ROTONDA.y) > ROTONDA.r + 14) deco('car', x + side * (w / 2 - 1.3), y + 2.1, { c: Math.floor(R() * 8), vert: true, r: 4 });
+      for (const side of [-1, 1]) for (let y = ya; y < yb; y += 5.4) if (D() < 0.42 && Math.hypot(x - ROTONDA.x, y - ROTONDA.y) > ROTONDA.r + 14) deco('car', x + side * (w / 2 - 1.3), y + 2.1, { c: Math.floor(D() * 8), vert: true, r: 4 });
     }
   }
   for (const [, y, w] of YST) {
     for (let i = 0; i < XST.length - 1; i++) {
       const xa = XST[i][1] + XST[i][2] / 2 + 8, xb = XST[i + 1][1] - XST[i + 1][2] / 2 - 8;
-      for (const side of [-1, 1]) for (let x = xa; x < xb; x += 5.4) if (R() < 0.42) deco('car', x + 2.1, y + side * (w / 2 - 1.3), { c: Math.floor(R() * 8), vert: false, r: 4 });
+      for (const side of [-1, 1]) for (let x = xa; x < xb; x += 5.4) if (D() < 0.42) deco('car', x + 2.1, y + side * (w / 2 - 1.3), { c: Math.floor(D() * 8), vert: false, r: 4 });
     }
   }
 
   // ---------- Árboles ----------
-  const addTrees = (x0, y0, x1, y1, n, inside, minR = 2.6, maxR = 4.6, mix = { platano: 1 }) => {
+  const addTrees = (x0, y0, x1, y1, n, inside, minR = 2.6, maxR = 4.6, mix = { platano: 1 }, omit = null) => {
     const keys = Object.keys(mix), tot = keys.reduce((a, k) => a + mix[k], 0);
-    const pick = () => { let v = R() * tot; for (const k of keys) { v -= mix[k]; if (v <= 0) return k; } return keys[0]; };
+    const pick = () => { let v = D() * tot; for (const k of keys) { v -= mix[k]; if (v <= 0) return k; } return keys[0]; };
     for (let k = 0; k < n; k++) {
       const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0);
       if (inside && !inside(x, y)) continue;
       if (nearRoad(x, y, 3)) continue;
-      circle('tree', x, y, 0.9, 7, { canopy: minR + R() * (maxR - minR), sp: pick() });
+      const canopy = minR + R() * (maxR - minR);
+      // Bajo un edificio nuevo de la UdeC (fuera de la pista): se mantiene la colisión, pero no se dibuja.
+      circle('tree', x, y, 0.9, 7, { canopy, sp: pick(), hidden: !!(omit && omit(x, y)) });
     }
   };
   const inPoly = (pts) => (x, y) => pointInPoly(x, y, pts);
   addTrees(1795, 760, 2620, 2240, 5200, (x, y) => inPoly(cerro)(x, y) && Math.hypot(x - 2125, y - 1125) > 30, 2.6, 4.8, { pine: 5, euca: 5, platano: 1.5 });
   // Bosque denso del cerro (pinos y eucaliptos), sólo decorativo: la copa tapa el suelo.
   for (let k = 0; k < 3500; k++) {
-    const x = 1795 + R() * 825, y = 740 + R() * 1500;
+    const x = 1795 + D() * 825, y = 740 + D() * 1500;
     if (!inPoly(cerro)(x, y) || Math.hypot(x - 2125, y - 1125) < 34 || nearRoad(x, y, 2)) continue;
-    const v = R();
-    deco('stree', x, y, { canopy: 3 + R() * 2.4, sp: v < 0.45 ? 'pine' : v < 0.9 ? 'euca' : 'platano', r: 8 });
+    const v = D();
+    deco('stree', x, y, { canopy: 3 + D() * 2.4, sp: v < 0.45 ? 'pine' : v < 0.9 ? 'euca' : 'platano', r: 8 });
   }
   // Borde del bosque sobre el Parque Ecuador: copas que se asoman, sin línea recta.
   for (let y = 830; y < 2235; y += 3.2) {
-    const x = 1784 + R() * 16 + Math.sin(y / 37) * 5;
+    const x = 1784 + D() * 16 + Math.sin(y / 37) * 5;
     if (nearRoad(x, y, 2)) continue;
-    deco('stree', x, y, { canopy: 3 + R() * 2.2, sp: R() < 0.5 ? 'euca' : R() < 0.7 ? 'pine' : 'platano', r: 8 });
+    deco('stree', x, y, { canopy: 3 + D() * 2.2, sp: D() < 0.5 ? 'euca' : D() < 0.7 ? 'pine' : 'platano', r: 8 });
   }
   addTrees(1676, 670, 1786, 2245, 260, (x) => x > 1676, 2.8, 4.8, { platano: 6, jaca: 1, rose: 1, palm: 0.6 });
-  addTrees(1700, 250, 2280, 740, 260, (x, y) => inPoly([[1700, 250], [2280, 250], [2280, 740], [1792, 740], [1700, 660]])(x, y) && Math.hypot(x - 1900, y - 470) > 34 && !(x > 1915 && x < 2085 && y > 445 && y < 565) && !inUdec(x, y), 2.6, 4.6, { platano: 5, jaca: 2, pine: 1 });
+  addTrees(1700, 250, 2280, 740, 260, (x, y) => inPoly([[1700, 250], [2280, 250], [2280, 740], [1792, 740], [1700, 660]])(x, y) && Math.hypot(x - 1900, y - 470) > 34, 2.6, 4.6, { platano: 5, jaca: 2, pine: 1 }, (x, y) => (x > 1909 && x < 2091 && y > 439 && y < 571) || inUdec(x, y));
   addTrees(250, 1720, 692, 2238, 140, null, 2.6, 4.6, { platano: 4, palm: 1, rose: 1 });
-  addTrees(300, 380, 692, 690, 90, (x, y) => Math.hypot((x - 520) / 100, (y - 520) / 68) > 1.08, 2.6, 4.6, { platano: 3, euca: 1 });
+  addTrees(300, 380, 692, 690, 90, (x, y) => Math.hypot((x - 520) / 100, (y - 520) / 68) > 1, 2.6, 4.6, { platano: 3, euca: 1 });
   addTrees(250, 2955, 1250, 2975, 40, null, 2.4, 3.6, { platano: 3, palm: 1 });
 
   F.sort((a, b) => a.layer - b.layer);
