@@ -1,0 +1,36 @@
+<!DOCTYPE html><html><body style="margin:0;background:transparent">
+<canvas id="c" width="1024" height="1024"></canvas>
+<script type="module">
+// Ícono de la app (1024x1024): pixel art en una grilla de 64x64, escalado x16.
+import { portrait48 } from '../src/gfx/portraits.js';
+import { PX } from '../src/gfx/pixel.js';
+import { P } from '../src/gfx/art.js';
+const N = 64, M = 6, S = 16;
+const px = new PX(N, N);
+const r = 7; // radio de esquina en píxeles
+const inside = (x, y, m) => {
+  const a = m, b = N - 1 - m, rr = r - (m - M);
+  const cx = x < a + rr ? a + rr : x > b - rr ? b - rr : x;
+  const cy = y < a + rr ? a + rr : y > b - rr ? b - rr : y;
+  const dx = x - cx, dy = y - cy;
+  return x >= a && x <= b && y >= a && y <= b && dx * dx + dy * dy <= rr * rr + rr * 0.6;
+};
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+  if (inside(x, y, M + 2)) px.set(x, y, P.K);
+  else if (inside(x, y, M + 1)) px.set(x, y, P.lime1);
+  else if (inside(x, y, M)) px.set(x, y, P.k);
+}
+// Bandera a cuadros al pie
+for (let y = 47; y < 55; y++) for (let x = 8; x < 56; x++)
+  if (inside(x, y, M + 2)) px.set(x, y, ((x >> 1) + (y >> 1)) % 2 ? P.W : P.k);
+for (let x = 8; x < 56; x++) if (inside(x, 46, M + 2)) px.set(x, 46, P.pink1);
+const c = document.getElementById('c').getContext('2d');
+c.imageSmoothingEnabled = false;
+c.drawImage(px.canvas(S), 0, 0);
+// Retrato de Poker encima, recortado al marco
+c.save();
+c.beginPath(); c.rect((M + 2) * S, (M + 2) * S, (N - 2 * M - 4) * S, (46 - M - 2) * S); c.clip();
+c.drawImage(portrait48('poker').canvas(S), 8 * S, 2 * S + 6 * S - 6 * S);
+c.restore();
+window.done = true;
+</script></body></html>
