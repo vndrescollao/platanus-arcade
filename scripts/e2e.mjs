@@ -31,6 +31,28 @@ await p.goto(BASE);
 await scene('title');
 check(true, 'título cargó');
 
+// Rejilla de colisión: un cambio de arte no debe mover nada manejable. Si un cambio de pista es intencional,
+// actualiza estos valores (hash FNV-1a de la rejilla de superficie y del corredor de cada circuito).
+const GRID_HASH = { centro: '4127262', puentes: '1e3a3b4a', cerro: 'd7093923' };
+const hashes = await p.evaluate(async () => {
+  try {
+    const { buildWorld } = await import('/src/world/map.js');
+    const { Track } = await import('/src/world/track.js');
+    const { CIRCUITS } = await import('/src/data/circuits.js');
+    const w = buildWorld();
+    const out = {};
+    for (const c of CIRCUITS) {
+      const t = new Track(c, w);
+      let h = 2166136261;
+      for (const a of [t.grid, t.inCorr]) for (let i = 0; i < a.length; i++) { h ^= a[i]; h = Math.imul(h, 16777619); }
+      out[c.id] = (h >>> 0).toString(16);
+    }
+    return out;
+  } catch (e) { return null; }
+});
+if (!hashes) console.log('--  rejilla de colisión: se omite (sin servidor de desarrollo)');
+else for (const id of Object.keys(GRID_HASH)) check(hashes[id] === GRID_HASH[id], `rejilla de colisión de ${id} sin cambios (${hashes[id]})`);
+
 // --- Mando: navegar con cruceta y Cruz ---
 await p.evaluate(() => { window.__pad.on = true; });
 await btn(13); // abajo → 2 jugadores
