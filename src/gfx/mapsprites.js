@@ -22,12 +22,22 @@ export const SP = {
 };
 
 const cache = new Map();
+const rgbCache = new Map();
+const rgb = (c) => { let v = rgbCache.get(c); if (!v) { v = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; rgbCache.set(c, v); } return v; };
+// Lienzo de píxeles: se escribe directo en un ImageData (mucho más rápido que fillRect por píxel).
 function make(w, h, fn) {
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   const ctx = cv.getContext('2d');
-  const set = (x, y, c) => { if (x < 0 || y < 0 || x >= w || y >= h) return; ctx.fillStyle = c; ctx.fillRect(x | 0, y | 0, 1, 1); };
+  const img = ctx.createImageData(w, h), d = img.data;
+  const set = (x, y, c) => {
+    x |= 0; y |= 0;
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    const [r, g, b] = rgb(c), i = (y * w + x) * 4;
+    d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+  };
   fn(set, ctx);
+  ctx.putImageData(img, 0, 0);
   return cv;
 }
 const memo = (key, f) => { let v = cache.get(key); if (!v) { v = f(); cache.set(key, v); } return v; };
@@ -45,35 +55,29 @@ function canopy(R, tones, seed, opt = {}) {
   }
   const S = Math.ceil(R * 2 + 4);
   const c = S / 2;
-  const inside = (x, y) => {
-    let best = null, bv = -Infinity;
-    for (const l of lumps) {
-      const dx = x - l.x, dy = y - l.y;
-      const v = 1 - Math.hypot(dx, dy) / l.r;
-      if (v > bv) { bv = v; best = l; }
-    }
-    return bv >= 0 ? { l: best, v: bv } : null;
-  };
   return make(S, S, (set) => {
-    const grid = [];
+    const T = new Int8Array(S * S).fill(-1);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const px = x + 0.5 - c, py = y + 0.5 - c;
-      const h = inside(px, py);
-      if (!h) continue;
-      const dx = (px - h.l.x) / h.l.r, dy = (py - h.l.y) / h.l.r;
-      let lit = -(dx * LX + dy * LY) * 0.9 + h.v * 0.35 + (r() - 0.5) * (opt.noise || 0.35);
-      // sombra general hacia abajo a la derecha
-      lit -= ((px + py) / (R * 2.8)) * 0.6;
-      const t = lit > 0.55 ? 3 : lit > 0.12 ? 2 : lit > -0.35 ? 1 : 0;
-      grid.push([x, y, t]);
+      let best = null, bv = -Infinity;
+      for (const l of lumps) {
+        const dx = px - l.x, dy = py - l.y;
+        const v = 1 - Math.sqrt(dx * dx + dy * dy) / l.r;
+        if (v > bv) { bv = v; best = l; }
+      }
+      if (bv < 0) continue;
+      const dx = (px - best.x) / best.r, dy = (py - best.y) / best.r;
+      let lit = -(dx * LX + dy * LY) * 0.9 + bv * 0.35 + (r() - 0.5) * (opt.noise || 0.35);
+      lit -= ((px + py) / (R * 2.8)) * 0.6; // sombra general hacia abajo a la derecha
+      T[y * S + x] = lit > 0.55 ? 3 : lit > 0.12 ? 2 : lit > -0.35 ? 1 : 0;
     }
-    const has = new Set(grid.map(([x, y]) => x + ',' + y));
-    for (const [x, y, t] of grid) {
-      const edge = !has.has(x + 1 + ',' + y) || !has.has(x - 1 + ',' + y) || !has.has(x + ',' + (y + 1)) || !has.has(x + ',' + (y - 1));
+    const at = (x, y) => (x < 0 || y < 0 || x >= S || y >= S ? -1 : T[y * S + x]);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const t = T[y * S + x];
+      if (t < 0) continue;
+      const edge = at(x + 1, y) < 0 || at(x - 1, y) < 0 || at(x, y + 1) < 0 || at(x, y - 1) < 0;
       set(x, y, edge ? (x + y > S ? tones[0] : tones[Math.max(0, t - 1)]) : tones[t]);
-    }
-    if (opt.blossom) {
-      for (const [x, y, t] of grid) if (t >= 2 && r() < 0.18) set(x, y, opt.blossom[r() < 0.6 ? 0 : 1]);
+      if (opt.blossom && t >= 2 && r() < 0.18) set(x, y, opt.blossom[r() < 0.6 ? 0 : 1]);
     }
   });
 }

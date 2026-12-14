@@ -89,10 +89,13 @@ export function makeQuantizer(hexes) {
     lut[k] = best;
     return best;
   };
-  return (imgData) => {
+  // from/to: rango de bytes (para cuantizar por franjas). Las corridas del mismo color se resuelven una vez.
+  return (imgData, from = 0, to = imgData.data.length) => {
     const d = imgData.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const p = pal[find(d[i], d[i + 1], d[i + 2])];
+    let lr = -1, lg = -1, lb = -1, p = null;
+    for (let i = from; i < to; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      if (r !== lr || g !== lg || b !== lb) { lr = r; lg = g; lb = b; p = pal[find(r, g, b)]; }
       d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2]; d[i + 3] = 255;
     }
     return imgData;

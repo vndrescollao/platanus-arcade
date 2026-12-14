@@ -8,7 +8,7 @@ import { PXM, CHUNK } from '../config.js';
 import { S } from './surface.js';
 import { drawShape } from './track.js';
 import { makeQuantizer, ctxText } from '../gfx/pixel.js';
-import { rng } from '../util.js';
+import { rng, distToSeg } from '../util.js';
 import { SP, treeSprite, carSprite, lampSprite, reedSprite, lilySprite, boatSprite, flowerbed } from '../gfx/mapsprites.js';
 
 export const MC = {
@@ -621,6 +621,21 @@ export function drawSpecial(ctx, sp) {
   ctx.restore();
 }
 
+// Genera de antemano (una vez por sesión) los sprites y el dosel del bosque, para que no aparezcan
+// como un costo inesperado a mitad de carrera.
+let warmed = false;
+function prewarmSprites(ctx) {
+  if (warmed) return;
+  warmed = true;
+  canopyPattern(ctx);
+  for (const kind of ['platano', 'pine', 'euca', 'palm', 'jaca', 'rose', 'bush']) {
+    for (let R = 9; R <= 33; R++) for (let v = 0; v < 4; v++) treeSprite(kind, R / PXM, PXM, v);
+  }
+  for (let c = 0; c < 8; c++) { carSprite(c, true); carSprite(c, false); }
+  for (let v = 0; v < 5; v++) { reedSprite(v); lilySprite(v % 4); }
+  lampSprite(); boatSprite(true); boatSprite(false);
+}
+
 // Gestor de trozos para Phaser.
 const LOW = new Set(['walk', 'lagoon', 'sandbar', 'lawn', 'ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'dirt']);
 
@@ -633,7 +648,7 @@ export class ChunkRenderer {
     this.size = CHUNK * PXM;
     this.pool = [];
     this.active = new Map();
-    this.maxActive = 42;
+    this.maxActive = 48;
     this.tick = 0;
     this.bakeMs = [];
     this.index = new Map();
@@ -641,6 +656,7 @@ export class ChunkRenderer {
     this.shadowCv = document.createElement('canvas');
     this.shadowCv.width = this.shadowCv.height = this.size;
     this.shadowCtx = this.shadowCv.getContext('2d', { willReadFrequently: true });
+    prewarmSprites(this.shadowCtx);
     for (const f of world.features) {
       // margen para copas de árboles y sombras que sobresalen de la caja de colisión
       const pad = f.canopy ? f.canopy * 1.6 + 1 : f.type === 'building' || f.type === 'bldg' ? 11 : f.type === 'tower' ? 16 : 0;
@@ -679,8 +695,13 @@ export class ChunkRenderer {
     return !(this.drivable(f.x + k, f.y) || this.drivable(f.x - k, f.y) || this.drivable(f.x, f.y + k) || this.drivable(f.x, f.y - k));
   }
 
+  // Horneado completo de una vez (pre-carga antes de la largada y visor de mapa).
   bake(cx, cy) {
-    const t0 = performance.now();
+    const g = this.bakeSteps(cx, cy);
+    while (!g.next().done);
+  }
+
+  newSlot() {
     let slot = this.pool.pop();
     if (!slot) {
       ChunkRenderer.uid = (ChunkRenderer.uid || 0) + 1;
@@ -689,10 +710,20 @@ export class ChunkRenderer {
       cv.width = cv.height = this.size;
       cv.getContext('2d', { willReadFrequently: true });
       const tex = this.scene.textures.addCanvas(key, cv);
-      const img = this.scene.add.image(0, 0, key).setOrigin(0, 0).setDepth(this.depth);
+      const img = this.scene.add.image(0, 0, key).setOrigin(0, 0).setDepth(this.depth).setVisible(false);
       img.setScale(1 / PXM);
       slot = { tex, img, key };
     }
+    return slot;
+  }
+
+  // Horneado por etapas: cada yield es un punto donde se puede seguir en el cuadro siguiente,
+  // para que ningún cuadro gaste más de unos pocos milisegundos en el mapa.
+  *bakeSteps(cx, cy) {
+    let t0 = performance.now(), work = 0;
+    const lap = (nm) => { const t = performance.now(); work += t - t0; if (this.steps) this.steps.push([nm, Math.round(t - t0)]); t0 = t; };
+    const slot = this.newSlot();
+    this.baking = slot;
     const ctx = slot.tex.getContext();
     const n = this.size;
     ctx.imageSmoothingEnabled = false;
@@ -730,25 +761,75 @@ export class ChunkRenderer {
     for (const sp of this.track.specials) {
       if (Math.abs(sp.x - (x0 + CHUNK / 2)) < CHUNK && Math.abs(sp.y - (y0 + CHUNK / 2)) < CHUNK) drawSpecial(ctx, sp);
     }
-    // Cuantización + tramas + sombras
+    lap('s0'); yield; t0 = performance.now();
+    // Cuantización + tramas + sombras, por franjas
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const img = ctx.getImageData(0, 0, n, n);
-    quant(img);
-    this.texturize(img, cx, cy);
+    lap('s1'); yield; t0 = performance.now();
+    const BANDS = 8, bh = n / BANDS;
+    for (let k = 0; k < BANDS; k++) { quant(img, k * bh * n * 4, (k + 1) * bh * n * 4); this.texturize(img, cx, cy, k * bh, (k + 1) * bh); lap('s2'); yield; t0 = performance.now(); }
     const sh = this.shadowCtx.getImageData(0, 0, n, n).data;
+    lap('s3a'); yield; t0 = performance.now();
     const d = img.data;
-    for (let i = 3; i < d.length; i += 4) {
-      if (sh[i] > 110) { d[i - 3] = (d[i - 3] * 0.56) | 0; d[i - 2] = (d[i - 2] * 0.6) | 0; d[i - 1] = (d[i - 1] * 0.7 + 6) | 0; }
+    for (let k = 0; k < 4; k++) {
+      for (let i = 3 + (k * d.length) / 4, e = ((k + 1) * d.length) / 4; i < e; i += 4) {
+        if (sh[i] > 110) { d[i - 3] = (d[i - 3] * 0.56) | 0; d[i - 2] = (d[i - 2] * 0.6) | 0; d[i - 1] = (d[i - 1] * 0.7 + 6) | 0; }
+      }
+      lap('s3b'); yield; t0 = performance.now();
     }
     ctx.putImageData(img, 0, 0);
+    lap('s3'); yield; t0 = performance.now();
     // Capa alta en píxeles enteros: vías, edificios, hitos, árboles (de norte a sur, para que se solapen bien).
     const P = new PixelPainter(ctx, x0, y0);
     const order = (f) => (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier' ? 0 : f.type === 'deco' && (f.d === 'zebra' || f.d === 'flowers') ? 1 : f.type === 'deco' && (f.d === 'car' || f.d === 'reed' || f.d === 'boat' || f.d === 'lily') ? 2 : f.type === 'building' || f.type === 'bldg' ? 3 : f.type === 'rail' ? 4 : 5);
     high.sort((a, b) => order(a) - order(b) || ((a.y ?? a.bb[1]) - (b.y ?? b.bb[1])));
-    for (const f of high) this.paintHigh(P, f);
-    // Fuera del circuito: trama oscura y valla.
+    // Celdas tapadas por edificios: donde la pista pasa por debajo (la Galería), se restituye el suelo.
+    const bmask = new Uint8Array(CHUNK * CHUNK);
+    const cuts = [];
+    for (const f of list) {
+      if (f.kind !== 'line' || f.layer < 4 || !(f.type === 'road' || f.type === 'pave' || f.type === 'sidewalk')) continue;
+      if (f.bb[2] < x0 || f.bb[0] > x1 || f.bb[3] < y0 || f.bb[1] > y1) continue;
+      for (let i = 0; i < f.pts.length - 1; i++) {
+        const [ax, ay] = f.pts[i], [bx, by] = f.pts[i + 1];
+        if (ax === bx || ay === by) continue; // las calles rectas no cruzan edificios
+        cuts.push([ax, ay, bx, by, f.width / 2]);
+      }
+    }
+    for (const f of high) {
+      if ((f.type !== 'building' && f.type !== 'bldg') || f.kind !== 'rect') continue;
+      for (let y = Math.max(0, Math.floor(f.y0 - y0)); y < Math.min(CHUNK, Math.ceil(f.y1 - y0)); y++)
+        for (let x = Math.max(0, Math.floor(f.x0 - x0)); x < Math.min(CHUNK, Math.ceil(f.x1 - x0)); x++) bmask[y * CHUNK + x] = 1;
+    }
+    let tb = performance.now();
+    for (const f of high) {
+      this.paintHigh(P, f);
+      if (performance.now() - tb > 2.5) { lap('s4'); yield; t0 = performance.now(); tb = performance.now(); }
+    }
+    lap('s5'); yield; t0 = performance.now();
+    // Fuera del circuito: trama oscura y valla, por franjas.
     const img2 = ctx.getImageData(0, 0, n, n);
-    this.overlay(img2, cx, cy);
+    lap('s6a'); yield; t0 = performance.now();
+    // Calles y senderos que cruzan manzanas (Diagonal, Galería, Andén): el techo no los tapa.
+    if (cuts.length) {
+      const g = img.data, o = img2.data;
+      tb = performance.now();
+      for (let my = 0; my < CHUNK; my++) {
+        if (performance.now() - tb > 2.5) { lap('s6b'); yield; t0 = performance.now(); tb = performance.now(); }
+        for (let mx = 0; mx < CHUNK; mx++) {
+        if (!bmask[my * CHUNK + mx]) continue;
+        const near = cuts.filter(([ax, ay, bx, by, hw]) => distToSeg(x0 + mx + 0.5, y0 + my + 0.5, ax, ay, bx, by).d <= hw + 0.8);
+        if (!near.length) continue;
+        for (let py = 0; py < PXM; py++) for (let px = 0; px < PXM; px++) {
+          const wx = x0 + mx + (px + 0.5) / PXM, wy = y0 + my + (py + 0.5) / PXM;
+          for (const [ax, ay, bx, by, hw] of near) {
+            if (distToSeg(wx, wy, ax, ay, bx, by).d <= hw) { const i = ((my * PXM + py) * n + mx * PXM + px) * 4; o[i] = g[i]; o[i + 1] = g[i + 1]; o[i + 2] = g[i + 2]; break; }
+          }
+        }
+        }
+      }
+    }
+    lap('s6'); yield; t0 = performance.now();
+    for (let k = 0; k < BANDS; k++) { this.overlay(img2, cx, cy, (k * CHUNK) / BANDS, ((k + 1) * CHUNK) / BANDS); lap('s7'); yield; t0 = performance.now(); }
     ctx.putImageData(img2, 0, 0);
     ctx.setTransform(...toWorld);
     for (const f of labels) drawLabel(ctx, f);
@@ -758,7 +839,9 @@ export class ChunkRenderer {
     slot.img.setPosition(x0, y0).setVisible(true);
     slot.used = this.tick;
     this.active.set(this.key(cx, cy), slot);
-    this.bakeMs.push(performance.now() - t0);
+    this.baking = null;
+    lap();
+    this.bakeMs.push(work);
     if (this.bakeMs.length > 60) this.bakeMs.shift();
   }
 
@@ -797,7 +880,7 @@ export class ChunkRenderer {
   }
 
   // Texturas de píxel: pasto moteado (con florcitas en los parques), olas en el agua, granos de arena, asfalto.
-  texturize(img, cx, cy) {
+  texturize(img, cx, cy, ya = 0, yb = this.size) {
     const d = img.data, n = this.size;
     const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
     const key = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
@@ -819,7 +902,7 @@ export class ChunkRenderer {
     const ox = cx * n, oy = cy * n;
     const kw = key(water1);
     let lastK = -1, lastList = null, lastWater = false;
-    for (let y = 0; y < n; y++) {
+    for (let y = ya; y < yb; y++) {
       for (let x = 0; x < n; x++) {
         const i = (y * n + x) * 4;
         const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
@@ -841,11 +924,11 @@ export class ChunkRenderer {
   }
 
   // Fuera del circuito: trama oscura (se sigue viendo la ciudad). Borde: valla de píxeles lima/rosa.
-  overlay(img, cx, cy) {
+  overlay(img, cx, cy, ma = 0, mb = CHUNK) {
     const t = this.track;
     const d = img.data, n = this.size;
     const gx0 = cx * CHUNK - t.rx, gy0 = cy * CHUNK - t.ry;
-    for (let my = 0; my < CHUNK; my++) {
+    for (let my = ma; my < mb; my++) {
       for (let mx = 0; mx < CHUNK; mx++) {
         const gx = gx0 + mx, gy = gy0 + my;
         let mode = 0; // 0 nada, 1 oscurecer, 2 valla
@@ -893,6 +976,61 @@ export class ChunkRenderer {
     ctx.restore();
   }
 
+  // Mantiene horneados los trozos alrededor de las cámaras, repartiendo el trabajo entre cuadros.
+  // points: [{x, y, r}] con r = radio visible. budgetMs: tiempo máximo por cuadro (se estira sólo
+  // si falta un trozo que ya está a la vista). Pre-carga PREFETCH metros más allá de lo visible.
+  stream(points, budgetMs = 3) {
+    this.tick++;
+    const PREFETCH = 60;
+    const need = [];
+    let urgent = false;
+    const seen = new Set();
+    for (const p of points) {
+      const r = (p.r || 110) + PREFETCH;
+      const cx0 = Math.floor((p.x - r) / CHUNK), cx1 = Math.floor((p.x + r) / CHUNK);
+      const cy0 = Math.floor((p.y - r) / CHUNK), cy1 = Math.floor((p.y + r) / CHUNK);
+      for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) {
+        if (!this.inRegion(cx, cy)) continue;
+        const k = this.key(cx, cy);
+        // distancia del punto al trozo (0 si está dentro)
+        const dx = Math.max(cx * CHUNK - p.x, 0, p.x - (cx + 1) * CHUNK), dy = Math.max(cy * CHUNK - p.y, 0, p.y - (cy + 1) * CHUNK);
+        const dist = Math.hypot(dx, dy);
+        if (dist > r) continue;
+        const a = this.active.get(k);
+        if (a) { a.used = this.tick; continue; }
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const vis = dist <= (p.r || 110);
+        if (vis) urgent = true;
+        need.push([cx, cy, dist - (vis ? 1e4 : 0), k]);
+      }
+    }
+    need.sort((a, b) => a[2] - b[2]);
+    this.pending = need.length;
+    // Si el trozo en curso ya no hace falta, se descarta.
+    if (this.job && !seen.has(this.job.k)) { this.pool.push(this.job.slot); this.job = null; this.baking = null; }
+    if (urgent) this.urgentFrames = (this.urgentFrames || 0) + 1;
+    const limit = urgent ? Math.max(budgetMs, 8) : budgetMs;
+    const t0 = performance.now();
+    let i = 0;
+    while (performance.now() - t0 < limit) {
+      if (!this.job) {
+        while (i < need.length && (this.active.has(need[i][3]))) i++;
+        if (i >= need.length) break;
+        const [cx, cy, , k] = need[i++];
+        if (this.active.size >= this.maxActive) this.evict();
+        const gen = this.bakeSteps(cx, cy);
+        this.job = { gen, k, slot: null };
+        gen.next(); // primera etapa (asigna el lienzo)
+        this.job.slot = this.baking;
+        continue;
+      }
+      if (this.job.gen.next().done) this.job = null;
+    }
+    return need.length;
+  }
+
+  // Compatibilidad: hornea hasta `budget` trozos completos de inmediato (pre-carga).
   update(points, budget = 1) {
     this.tick++;
     const need = [];
@@ -922,7 +1060,7 @@ export class ChunkRenderer {
 
   evict() {
     let oldK = null, old = Infinity;
-    for (const [k, s] of this.active) if (s.used < old) { old = s.used; oldK = k; }
+    for (const [k, s] of this.active) if (s.used < old && s.used < this.tick) { old = s.used; oldK = k; }
     if (oldK) {
       const s = this.active.get(oldK);
       s.img.setVisible(false);
@@ -932,6 +1070,7 @@ export class ChunkRenderer {
   }
 
   destroy() {
+    if (this.job) { this.pool.push(this.job.slot); this.job = null; }
     for (const s of [...this.active.values(), ...this.pool]) { s.img.destroy(); this.scene.textures.remove(s.key); }
     this.active.clear(); this.pool = [];
   }

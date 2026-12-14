@@ -301,7 +301,7 @@ export class RaceScene extends Phaser.Scene {
       cam.setRotation(-Math.PI / 2 - v.ang);
       cam.centerOn(v.cx, v.cy);
     }
-    this.chunks.update(this.views.map((v) => ({ x: v.cx, y: v.cy, r: Math.hypot(v.cam.width, v.cam.height) / 2 / v.zoom + 24 })), this.views.length);
+    this.chunks.stream(this.views.map((v) => ({ x: v.cx, y: v.cy, r: Math.hypot(v.cam.width, v.cam.height) / 2 / v.zoom + 8 })), 3);
 
     // Corredores
     sim.karts.forEach((k, i) => {
