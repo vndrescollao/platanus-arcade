@@ -1,20 +1,20 @@
 // Utilidades de interfaz: fuente pixelada, paneles y barras.
 import Phaser from 'phaser';
-import { fontCanvas, FONT_CHARS, normText } from './gfx/pixel.js';
+import { fontCanvas, FONT_CHARS, FONT_CELL_H, normText } from './gfx/pixel.js';
 import { PAL } from './config.js';
 
 export function registerFont(scene) {
   if (scene.cache.bitmapFont.exists('px')) return;
   scene.textures.addCanvas('font', fontCanvas('#ffffff', '#0b0f03'));
   const data = Phaser.GameObjects.RetroFont.Parse(scene, {
-    image: 'font', width: 6, height: 8, chars: FONT_CHARS, charsPerRow: FONT_CHARS.length, spacing: { x: 0, y: 0 }, offset: { x: 0, y: 0 }, lineSpacing: 2,
+    image: 'font', width: 6, height: FONT_CELL_H, chars: FONT_CHARS, charsPerRow: FONT_CHARS.length, spacing: { x: 0, y: 0 }, offset: { x: 0, y: 0 }, lineSpacing: 2,
   });
   scene.cache.bitmapFont.add('px', data);
 }
 
 // Texto pixelado. ox/oy: origen (0 izq, 0.5 centro, 1 der).
 export function txt(scene, x, y, s, color = PAL.white, scale = 1, ox = 0, oy = 0) {
-  const t = scene.add.bitmapText(Math.round(x), Math.round(y), 'px', normText(s)).setTint(color).setScale(scale).setOrigin(ox, oy);
+  const t = scene.add.bitmapText(Math.round(x), Math.round(y + (-2 + 3 * oy) * scale), 'px', normText(s)).setTint(color).setScale(scale).setOrigin(ox, oy);
   return t;
 }
 

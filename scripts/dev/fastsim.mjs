@@ -1,12 +1,12 @@
 // Simulación directa (sin dibujar) con todos en piloto automático: detecta atascos y tiempos.
 import { createRequire } from 'module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
-const [circ = '0', laps = '3', diff = '1', wear = '1', seed = '7'] = process.argv.slice(2);
+const [circ = '0', laps = '3', diff = '1', wear = '1', seed = '7', players = '1'] = process.argv.slice(2);
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const p = await b.newPage({ viewport: { width: 640, height: 360 } });
 p.on('pageerror', (e) => console.log('PAGEERR ' + e.message + ' ' + e.stack.split('\n').slice(1, 3).join(' ')));
 await p.goto('http://localhost:3001/?quick');
 await p.waitForFunction(() => window.__turbo && window.__turbo.scene === 'select');
-await p.evaluate(([c, l, d, w, s]) => { const st = window.__turbo.state; st.players = 1; st.laps = +l; st.difficulty = +d; st.wear = w === '1'; st.circuit = ['centro', 'puentes', 'cerro'][+c]; st.test = { autopilot: true, speed: 1, seed: +s }; }, [circ, laps, diff, wear, seed]);
+await p.evaluate(([c, l, d, w, s, pl]) => { const st = window.__turbo.state; st.players = +pl; st.laps = +l; st.difficulty = +d; st.wear = w === '1'; st.circuit = ['centro', 'puentes', 'cerro'][+c]; st.test = { autopilot: true, speed: 1, seed: +s }; }, [circ, laps, diff, wear, seed, players]);
 await p.keyboard.down('Enter'); await p.waitForTimeout(100); await p.keyboard.up('Enter');
 await p.waitForFunction(() => window.__turbo.race && window.__turbo.race.sim, null, { timeout: 60000 });
 const out = await p.evaluate(() => {

@@ -21,6 +21,7 @@ export class SelectScene extends Phaser.Scene {
     playMusic('menu');
     this.cameras.main.setBackgroundColor(PAL.bg);
     this.row = ROWS.length - 1;
+    this.starting = false;
     const g = this.add.graphics();
     panel(g, 22, 22, MAP + 8, MAP + 8, PAL.panel, PAL.lime);
     this.map = this.add.image(26, 26, 'dot').setOrigin(0, 0);

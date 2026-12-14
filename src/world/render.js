@@ -8,24 +8,26 @@ import { makeQuantizer, ctxText } from '../gfx/pixel.js';
 import { rng } from '../util.js';
 
 export const MC = {
-  shadow: '#070a03',
-  ground: '#0f1f08', grass: '#13290b', grassHi: '#1d3a12', park: '#152d0c', campus: '#173210',
-  forest: '#0c1d07', forestHi: '#14300c',
-  tree0: '#0f2e0e', tree1: '#1f5a1c', tree2: '#3f8a2a',
-  water: '#071b2e', water1: '#0d2f4c', wave: '#2a6f8f',
-  sand: '#3d3718', sand1: '#5a5024',
-  pave: '#2b2e24', pave1: '#363a2c', plaza: '#2f3226', sidewalk: '#31352a', curb: '#4a5040',
-  road: '#1b1e17', road1: '#22261d', edge: '#6b7a20', center: '#a8357a', dash: '#8a9178',
-  bridge: '#25282b', bridgeEdge: '#525a48',
-  dirt: '#4a3618', dirt1: '#5d4520',
-  raildeck: '#2a2320', rail: '#b8c48d',
-  roofA: '#1f2610', roofB: '#262d13', roofC: '#2c2616', roofD: '#2e321a', roofE: '#3a2018', roofF: '#2c2a1c',
-  bEdge: '#3e4a14', win: '#5c6a10',
+  shadow: '#121a0c',
+  ground: '#24401a', grass: '#2f5a1f', grassHi: '#3f7228', park: '#336322', campus: '#356a24',
+  forest: '#1d4417', forestHi: '#2a5a1f',
+  tree0: '#1d4a1a', tree1: '#2f7d2a', tree2: '#5cb847',
+  water: '#16466e', water1: '#1f5a8a', wave: '#5aa8d6',
+  sand: '#7a6a38', sand1: '#948248',
+  pave: '#56584e', pave1: '#63665a', plaza: '#6a6a5a', sidewalk: '#686a5c', curb: '#8c8f7c',
+  road: '#33362f', road1: '#3a3d35', edge: '#d8dcc0', center: '#ff6ec7', dash: '#c8ccb0',
+  bridge: '#43474a', bridgeEdge: '#8a9282',
+  dirt: '#7a5a2e', dirt1: '#8d6a38',
+  raildeck: '#4a3e38', rail: '#c8ccb0',
+  roofA: '#9a4a36', roofB: '#4a6a78', roofC: '#7a6a90', roofD: '#a07a42', roofE: '#b85a44', roofF: '#5a7048',
+  bEdge: '#1a1d14', win: '#ffe08a',
   lime: '#e1ff00', pink: '#ff6ec7', cyan: '#5ef0ff', violet: '#c9a2ff', white: '#f7ffd8', gold: '#ffe08a',
-  orange: '#d9821f', stone: '#8a9178', stoneD: '#5c6350', label: '#3a4410', black: '#0b0f03',
+  orange: '#d9821f', stone: '#9aa08a', stoneD: '#6c725e', label: '#b8c48d', black: '#0b0f03',
 };
-const ROOFS = [MC.roofA, MC.roofB, MC.roofC, MC.roofD];
-const quant = makeQuantizer([...new Set(Object.values(MC))]);
+const ROOFS = [MC.roofA, MC.roofB, MC.roofC, MC.roofD, MC.roofE, MC.roofF];
+const ROOF_HI = { [MC.roofA]: '#c46a4e', [MC.roofB]: '#6c90a0', [MC.roofC]: '#a08cb8', [MC.roofD]: '#c8a060', [MC.roofE]: '#e07a5c', [MC.roofF]: '#7c9462' };
+const ROOF_LO = { [MC.roofA]: '#6a3024', [MC.roofB]: '#304a56', [MC.roofC]: '#544868', [MC.roofD]: '#70542a', [MC.roofE]: '#843c2c', [MC.roofF]: '#3e5030' };
+const quant = makeQuantizer([...new Set([...Object.values(MC), ...Object.values(ROOF_HI), ...Object.values(ROOF_LO)])]);
 const U = 1 / PXM; // un píxel en metros
 
 export function drawFeatureVis(ctx, f) {
@@ -56,6 +58,7 @@ export function drawFeatureVis(ctx, f) {
       const w = f.width;
       if (t === 'bridge') drawShape(ctx, { ...f, width: w + 1 }, MC.bridgeEdge);
       drawShape(ctx, f, MC[t]);
+      if (f.kind !== 'line') break;
       if (f.name !== 'ROTONDA') {
         strokeOffset(ctx, f.pts, w / 2 - 0.5, MC.edge, U);
         strokeOffset(ctx, f.pts, -(w / 2 - 0.5), MC.edge, U);
@@ -87,9 +90,23 @@ export function drawFeatureVis(ctx, f) {
       if (f.kind === 'rect') {
         ctx.strokeStyle = MC.bEdge; ctx.lineWidth = U;
         ctx.strokeRect(f.x0 + U / 2, f.y0 + U / 2, f.x1 - f.x0 - U, f.y1 - f.y0 - U);
-        if (f.win) {
-          ctx.fillStyle = MC.win;
-          for (let x = f.x0 + 2; x < f.x1 - 2; x += 3) for (let y = f.y0 + 2; y < f.y1 - 2; y += 3) ctx.fillRect(x, y, 2 * U, 2 * U);
+        // Bordes con luz arriba-izquierda, parapeto y detalles de azotea.
+        const w = f.x1 - f.x0, hh = f.y1 - f.y0;
+        if (!f.cathedral && !f.station && w > 6 && hh > 6) {
+          const hi = ROOF_HI[roof] || MC.curb, lo = ROOF_LO[roof] || MC.bEdge;
+          ctx.fillStyle = hi; ctx.fillRect(f.x0 + U, f.y0 + U, w - 2 * U, U); ctx.fillRect(f.x0 + U, f.y0 + U, U, hh - 2 * U);
+          ctx.fillStyle = lo; ctx.fillRect(f.x0 + U, f.y1 - 2 * U, w - 2 * U, U); ctx.fillRect(f.x1 - 2 * U, f.y0 + U, U, hh - 2 * U);
+          ctx.strokeStyle = lo; ctx.lineWidth = U;
+          ctx.strokeRect(f.x0 + 1.2, f.y0 + 1.2, w - 2.4, hh - 2.4);
+          let seed = Math.abs(Math.floor(f.x0 * 31 + f.y0 * 17)) % 997;
+          const rnd = () => { seed = (seed * 167 + 13) % 997; return seed / 997; };
+          const n = 1 + Math.floor(rnd() * 3);
+          for (let i = 0; i < n; i++) {
+            const bw = 1.5 + Math.round(rnd() * 3), bh = 1.5 + Math.round(rnd() * 2);
+            const bx = f.x0 + 2.5 + rnd() * Math.max(0, w - 5 - bw), by = f.y0 + 2.5 + rnd() * Math.max(0, hh - 5 - bh);
+            ctx.fillStyle = MC.shadow; ctx.fillRect(Math.round(bx * PXM) / PXM + 2 * U, Math.round(by * PXM) / PXM + 2 * U, bw, bh);
+            ctx.fillStyle = i % 2 ? MC.stone : hi; ctx.fillRect(Math.round(bx * PXM) / PXM, Math.round(by * PXM) / PXM, bw, bh);
+          }
         }
         if (f.cathedral) {
           ctx.fillStyle = MC.pink;
@@ -336,7 +353,7 @@ export class ChunkRenderer {
             const X = mx * PXM + px, Y = my * PXM + py;
             const i = (Y * n + X) * 4;
             if (mode === 1) {
-              if ((X + Y) % 2 === 0) { d[i] = sh[0]; d[i + 1] = sh[1]; d[i + 2] = sh[2]; }
+              d[i] = (d[i] * 0.5 + sh[0]) | 0; d[i + 1] = (d[i + 1] * 0.5 + sh[1]) | 0; d[i + 2] = (d[i + 2] * 0.55 + sh[2]) | 0;
             } else {
               const band = Math.floor((gx + gy) / 2) % 2 === 0;
               const edge = px === 0 || py === 0 || px === PXM - 1 || py === PXM - 1;

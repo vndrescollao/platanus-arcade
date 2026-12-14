@@ -168,41 +168,33 @@ const G = {
   '█': ['11111', '11111', '11111', '11111', '11111', '11111', '11111'],
   '♥': ['00000', '01010', '11111', '11111', '01110', '00100', '00000'],
 };
-// Letras con tilde: copiamos la base y agregamos el acento arriba (fila extra recortada).
-function accent(base, mark) {
-  const g = G[base].slice();
-  if (mark === 'acute') return ['00010', '00100', ...g.slice(2).map((r, i) => (i === 0 ? r : r))].slice(0, 7).map((r, i) => (i < 2 ? r : g[i]));
-  return g;
+// Letras con tilde: la letra base completa y la marca dibujada en 2 filas sobre ella.
+const MARKS = {
+  'Á': ['A', ['00010', '00100']], 'É': ['E', ['00010', '00100']], 'Í': ['I', ['00010', '00100']],
+  'Ó': ['O', ['00010', '00100']], 'Ú': ['U', ['00010', '00100']], 'Ñ': ['N', ['01101', '10110']], 'Ü': ['U', ['00000', '01010']],
+};
+for (const k in MARKS) G[k] = G[MARKS[k][0]];
+function drawGlyph(c, fn) {
+  const g = G[c] || G['?'];
+  for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) if (g[y][x] === '1') fn(x, y);
+  const m = MARKS[c];
+  if (m) for (let y = 0; y < 2; y++) for (let x = 0; x < 5; x++) if (m[1][y][x] === '1') fn(x, y - 2);
 }
-G['Á'] = ['00010', '00100', '01110', '10001', '11111', '10001', '10001'];
-G['É'] = ['00010', '00100', '11111', '10000', '11110', '10000', '11111'];
-G['Í'] = ['00010', '00100', '01110', '00100', '00100', '00100', '01110'];
-G['Ó'] = ['00010', '00100', '01110', '10001', '10001', '10001', '01110'];
-G['Ú'] = ['00010', '00100', '10001', '10001', '10001', '10001', '01110'];
-G['Ñ'] = ['01101', '10010', '10001', '11001', '10101', '10011', '10001'];
-G['Ü'] = ['01010', '00000', '10001', '10001', '10001', '10001', '01110'];
-void accent;
 
 export const FONT_CHARS = Object.keys(G).join('');
 export const GLYPH_W = 5, GLYPH_H = 7;
 
 // Imagen de la fuente para RetroFont de Phaser: una fila de glifos de 6x8 (con 1 px de espacio).
+export const FONT_CELL_H = 10;
 export function fontCanvas(color = '#ffffff', shadow = null) {
   const chars = FONT_CHARS;
-  const cw = 6, ch = 8;
+  const cw = 6, ch = FONT_CELL_H;
   const cv = document.createElement('canvas');
   cv.width = cw * chars.length; cv.height = ch;
   const ctx = cv.getContext('2d');
   [...chars].forEach((c, i) => {
-    const g = G[c];
-    for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) {
-      if (g[y][x] === '1') {
-        if (shadow) { ctx.fillStyle = shadow; ctx.fillRect(i * cw + x + 1, y + 1, 1, 1); }
-      }
-    }
-    for (let y = 0; y < 7; y++) for (let x = 0; x < 5; x++) {
-      if (g[y][x] === '1') { ctx.fillStyle = color; ctx.fillRect(i * cw + x, y, 1, 1); }
-    }
+    if (shadow) { ctx.fillStyle = shadow; drawGlyph(c, (x, y) => ctx.fillRect(i * cw + x + 1, y + 3, 1, 1)); }
+    ctx.fillStyle = color; drawGlyph(c, (x, y) => ctx.fillRect(i * cw + x, y + 2, 1, 1));
   });
   return cv;
 }
@@ -211,8 +203,7 @@ export function fontCanvas(color = '#ffffff', shadow = null) {
 export function pxText(px, x, y, text, color) {
   let cx = x;
   for (const c of text.toUpperCase()) {
-    const g = G[c] || G['?'];
-    for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (g[j][i] === '1') px.set(cx + i, y + j, color);
+    drawGlyph(c, (i, j) => px.set(cx + i, y + j, color));
     cx += 6;
   }
 }
@@ -222,8 +213,7 @@ export function ctxText(ctx, x, y, text, color, unit) {
   ctx.fillStyle = color;
   let cx = x;
   for (const c of text.toUpperCase()) {
-    const g = G[c] || G['?'];
-    for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) if (g[j][i] === '1') ctx.fillRect(cx + i * unit, y + j * unit, unit, unit);
+    drawGlyph(c, (i, j) => ctx.fillRect(cx + i * unit, y + j * unit, unit, unit));
     cx += 6 * unit;
   }
 }

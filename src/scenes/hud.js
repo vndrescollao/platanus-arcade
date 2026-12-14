@@ -23,14 +23,14 @@ export class HudScene extends Phaser.Scene {
       const vw = nH === 1 ? W : W / 2 - 1;
       const g = this.add.graphics();
       const v = { k, vx, vw, g };
-      v.pos = txt(this, vx + 10, 8, '8º', PAL.lime, 4);
+      v.pos = txt(this, vx + 10, 8, '8', PAL.lime, 4);
       v.of = txt(this, vx + 10, 8, '/8', PAL.slate, 1);
       v.lap = txt(this, vx + 10, 44, '', PAL.white, 1);
       v.time = txt(this, vx + 10, 55, '', PAL.slate, 1);
       v.itemBox = { x: vx + vw - 46, y: 8 };
       v.icon = this.add.image(v.itemBox.x + 19, v.itemBox.y + 19, 'ico-sopaipilla').setScale(2).setVisible(false);
       v.uses = txt(this, v.itemBox.x + 36, v.itemBox.y + 30, '', PAL.white, 1, 1, 0);
-      v.speed = txt(this, vx + vw - 10, H - 12, '', PAL.white, 1, 1, 0);
+      v.speed = nH === 1 ? txt(this, vx + vw - 10, H - 12, '', PAL.white, 1, 1, 0) : txt(this, i === 0 ? vx + 10 : vx + vw - 10, H - 12, '', PAL.white, 1, i === 0 ? 0 : 1, 0);
       v.msg = txt(this, vx + vw / 2, 112, '', PAL.lime, 2, 0.5, 0.5);
       v.big = txt(this, vx + vw / 2, H / 2 - 40, '', PAL.lime, 7, 0.5, 0.5);
       v.msgT = 0;
@@ -154,7 +154,7 @@ export class HudScene extends Phaser.Scene {
     const g = v.g;
     g.clear();
     const n = sim.karts.length;
-    setTxt(v.pos, k.rank + 'º').setTint(k.rank === 1 ? PAL.lime : k.rank <= 3 ? PAL.white : PAL.slate);
+    setTxt(v.pos, String(k.rank)).setTint(k.rank === 1 ? PAL.lime : k.rank <= 3 ? PAL.white : PAL.slate);
     v.of.setPosition(v.pos.x + v.pos.width + 3, 8 + 20);
     setTxt(v.of, '/' + n);
     const lap = Math.min(sim.laps, Math.max(1, k.lap));

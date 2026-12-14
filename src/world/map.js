@@ -112,13 +112,13 @@ export function buildWorld() {
     }
   }
   function lots(x0, y0, x1, y1) {
-    const nx = 2 + Math.floor(R() * 2), ny = 2 + Math.floor(R() * 2);
+    const nx = 3 + Math.floor(R() * 2), ny = 3 + Math.floor(R() * 2);
     const gx = (x1 - x0) / nx, gy = (y1 - y0) / ny;
     for (let a = 0; a < nx; a++) for (let b = 0; b < ny; b++) {
       if (R() < 0.08) continue; // patio / estacionamiento
       const h = 3 + Math.floor(R() * 9);
       const shade = 18 + Math.floor(R() * 14);
-      rect('building', x0 + a * gx + 0.6, y0 + b * gy + 0.6, x0 + (a + 1) * gx - 0.6, y0 + (b + 1) * gy - 0.6, 3,
+      rect('building', x0 + a * gx + 1, y0 + b * gy + 1, x0 + (a + 1) * gx - 1, y0 + (b + 1) * gy - 1, 3,
         { h, roof: `rgb(${shade + 6},${shade + 12},${Math.floor(shade / 3)})`, win: R() < 0.6 });
     }
   }

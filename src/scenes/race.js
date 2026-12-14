@@ -50,6 +50,7 @@ export class RaceScene extends Phaser.Scene {
     this.chunks = new ChunkRenderer(this, world, this.track, 0);
     this.acc = 0;
     this.paused = false;
+    this.ending = false;
     this.fx = [];
     this.fxG = this.add.graphics().setDepth(6);
     this.time0 = performance.now();
@@ -291,7 +292,7 @@ export class RaceScene extends Phaser.Scene {
       let target = k.h;
       if (k.fallT > 0) target = v.ang;
       if (k.spinT > 0) target = v.ang;
-      v.ang += angDiff(v.ang, target) * Math.min(1, dt * (k.drift.on ? 3.5 : 5));
+      v.ang += angDiff(v.ang, target) * Math.min(1, dt * (k.drift.on ? 4.5 : 7));
       const cam = v.cam;
       const look = (cam.height / v.zoom) * 0.24;
       v.cx = k.x + Math.cos(v.ang) * look;

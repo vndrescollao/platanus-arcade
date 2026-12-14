@@ -36,8 +36,8 @@ export class GarageScene extends Phaser.Scene {
     const accent = i === 0 ? PAL.lime : PAL.pink;
     p.accent = accent;
     if (wide) {
-      p.L = { porX: px + 24, porY: 22, porS: 2, nameX: px + 24, nameY: 128, nameS: 2, traitY: 148, vehX: px + 72, vehY: 202, vehS: 4,
-        statX: px + 24, statY: 246, statDY: 15, barX: px + 116, rowX: px + 300, rowY: 26, rowDY: 26, valX: px + 616, rowS: 1 };
+      p.L = { porX: px + 24, porY: 22, porS: 2, nameX: px + 24, nameY: 128, nameS: 2, traitY: 148, vehX: px + 72, vehY: 196, vehS: 4,
+        statX: px + 24, statY: 252, statDY: 15, barX: px + 116, rowX: px + 300, rowY: 26, rowDY: 26, valX: px + 616, rowS: 1 };
     } else {
       p.L = { porX: px + 10, porY: 10, porS: 2, nameX: px + 116, nameY: 14, nameS: 2, traitY: 34, vehX: px + 190, vehY: 76, vehS: 3,
         statX: px + 10, statY: 270, statDY: 12, barX: px + 102, rowX: px + 10, rowY: 116, rowDY: 16, valX: px + pw - 10, rowS: 1 };
@@ -49,7 +49,7 @@ export class GarageScene extends Phaser.Scene {
     p.name = txt(this, L.nameX, L.nameY, '', accent, L.nameS);
     p.trait = txt(this, L.nameX, L.traitY, '', PAL.slate, 1);
     p.veh = this.add.image(L.vehX, L.vehY, 'dot').setScale(L.vehS);
-    p.cert = txt(this, L.vehX, L.vehY + 34, '', PAL.slate, 1, 0.5, 0);
+    p.cert = txt(this, L.vehX, L.vehY + (wide ? 26 : 22), '', PAL.slate, 1, 0.5, 0);
     p.statLabels = STAT_KEYS.map((k, j) => txt(this, L.statX, L.statY + j * L.statDY, STAT_NAMES[k], PAL.slate, 1));
     p.rows = ROWS.map((r, j) => ({
       label: txt(this, L.rowX, L.rowY + j * L.rowDY, ROW_NAMES[r], PAL.slate, L.rowS),
