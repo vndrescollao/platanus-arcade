@@ -45,6 +45,19 @@ await btn(14); // vuelve a Andrés
 await btn(1); // Círculo = volver
 await scene('title');
 check(true, 'mando PS: Círculo vuelve al título');
+// J1 con teclado y un solo mando: el mando que presiona Cruz en el garaje queda para J2.
+await p.evaluate(() => { window.__turbo.game.scene.getScene('title').sel = 0; });
+await key('ArrowDown'); // flecha de J2 para elegir "2 jugadores"
+await key('Space');
+await scene('garage');
+await btn(0); // Cruz: toma el lugar libre (J2)
+const before = await p.evaluate(() => [window.__turbo.state.sel[0].charId, window.__turbo.state.sel[1].charId]);
+await btn(15); // derecha en el mando
+const after = await p.evaluate(() => [window.__turbo.state.sel[0].charId, window.__turbo.state.sel[1].charId]);
+check(after[0] === before[0] && after[1] !== before[1], `mando asignado a J2 cuando J1 usa teclado (${before[1]} → ${after[1]})`);
+await btn(14);
+await key('Escape');
+await scene('title');
 await p.evaluate(() => { window.__pad.on = false; });
 
 async function race({ players, circuit, laps, speed, shots, fpsCheck }) {

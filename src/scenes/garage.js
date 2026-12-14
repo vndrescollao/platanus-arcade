@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { W, H, PAL } from '../config.js';
 import { game, saveGame } from '../state.js';
-import { inputs } from '../input.js';
+import { inputs, claimPads, padOf } from '../input.js';
 import { CHARACTERS, charById } from '../data/characters.js';
 import { BODIES, PARTS, STAT_KEYS, STAT_NAMES, bodyById, partById, defaultBuild, computeStats } from '../data/vehicles.js';
 import { txt, setTxt, panel, statBar } from '../ui.js';
@@ -56,6 +56,7 @@ export class GarageScene extends Phaser.Scene {
       val: txt(this, L.valX, L.rowY + j * L.rowDY, '', PAL.white, L.rowS, 1, 0),
     }));
     p.colorSw = this.add.graphics();
+    p.padTag = txt(this, px + pw - 10, wide ? 8 : 4, '', accent, 1, 1, 0);
     this.refresh(p);
     return p;
   }
@@ -66,6 +67,7 @@ export class GarageScene extends Phaser.Scene {
     const b = s.build;
     const L = p.L;
     p.por.setTexture('por-' + ch.id);
+    setTxt(p.padTag, padOf(p.i) ? 'MANDO' : '');
     setTxt(p.name, ch.name);
     setTxt(p.trait, ch.traits.join(' · '));
     p.veh.setTexture(vehicleTex(this, ch.id, b)).setRotation(0);
@@ -120,6 +122,13 @@ export class GarageScene extends Phaser.Scene {
 
   update(time) {
     const now = time;
+    // Un mando que presiona Cruz toma el lugar libre (p. ej. J1 con teclado y J2 con mando).
+    const got = claimPads(game.players);
+    if (got >= 0) {
+      sfx.ok();
+      for (const p of this.panels) this.refresh(p);
+      return; // esa Cruz no cuenta como "aceptar" en este cuadro
+    }
     for (const p of this.panels) {
       const inp = inputs[p.i];
       let dirty = false;

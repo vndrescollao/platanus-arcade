@@ -26,8 +26,16 @@ function onKey(e, down) {
   // Evita que flechas/espacio hagan scroll en el navegador.
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash', 'Tab'].includes(e.code)) e.preventDefault();
   if (down) keysDown.add(e.code); else keysDown.delete(e.code);
-  if (down) lastKeyboardAt = performance.now();
+  if (down) {
+    lastKeyboardAt = performance.now();
+    // Sólo las teclas de acción marcan al jugador como "de teclado" (las flechas se comparten en los menús).
+    KEYMAP.forEach((m, i) => { if (['confirm', 'start', 'item', 'drift'].some((a) => m[a].includes(e.code))) kbUsed[i] = true; });
+  }
 }
+// Mandos asignados explícitamente a cada jugador (índice del Gamepad) y si el jugador usó el teclado.
+const slots = [null, null];
+const kbUsed = [false, false];
+const crossPrev = {};
 let lastKeyboardAt = 0;
 
 window.addEventListener('keydown', (e) => onKey(e, true));
@@ -36,13 +44,47 @@ window.addEventListener('blur', () => keysDown.clear());
 
 const DEAD = 0.22;
 
-function readPad(index) {
+function connected() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  // Ordenamos los mandos conectados: el primero va a J1, el segundo a J2.
   const list = [];
   for (const p of pads) if (p && p.connected) list.push(p);
-  return list[index] || null;
+  return list;
 }
+
+// Un jugador con mando asignado usa ese mando. Los demás reciben, en orden, los mandos sin asignar.
+function readPad(index) {
+  const list = connected();
+  if (slots[index] !== null) return list.find((p) => p.index === slots[index]) || null;
+  const free = list.filter((p) => !slots.includes(p.index));
+  let k = 0;
+  for (let j = 0; j < index; j++) if (slots[j] === null) k++;
+  return free[k] || null;
+}
+
+// Vuelve a la asignación automática (al volver al título).
+export function resetPads() { slots[0] = slots[1] = null; kbUsed[0] = kbUsed[1] = false; }
+
+// El mando sin asignar que presiona Cruz toma el lugar libre: primero un jugador sin mando que
+// no esté usando el teclado y, si no hay, cualquier jugador sin mando. Devuelve el jugador o -1.
+export function claimPads(nPlayers) {
+  let claimed = -1;
+  for (const p of connected()) {
+    const down = btn(p, 0) > 0.5;
+    const edge = down && !crossPrev[p.index];
+    crossPrev[p.index] = down;
+    if (!edge || slots.includes(p.index)) continue;
+    let target = -1;
+    for (let i = 0; i < nPlayers && target < 0; i++) if (slots[i] === null && !kbUsed[i]) target = i;
+    for (let i = 0; i < nPlayers && target < 0; i++) if (slots[i] === null) target = i;
+    if (target >= 0) {
+      slots[target] = p.index; claimed = target;
+      inputs[target].state.confirm = true; // esa misma Cruz no cuenta como "aceptar"
+    }
+  }
+  return claimed;
+}
+
+export function padOf(i) { return slots[i] !== null; }
 
 function btn(pad, i) {
   const b = pad.buttons[i];
