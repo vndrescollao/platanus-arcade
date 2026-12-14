@@ -1,0 +1,270 @@
+// Sprites de pixel art para el mapa (vista cenital, luz desde arriba a la izquierda).
+// Se generan una vez por tipo y tamaño, y se estampan en píxeles enteros sobre los trozos del mapa.
+import { rng } from '../util.js';
+
+// Paleta del paisaje de Concepción: verdes húmedos del sur, maicillo, hormigón y teja.
+export const SP = {
+  out: '#14200f',
+  // árboles
+  pl0: '#1f4419', pl1: '#2f6424', pl2: '#4a8a30', pl3: '#79b443', // plátano oriental
+  pi0: '#102a1a', pi1: '#1a4027', pi2: '#295a34', pi3: '#3f7a44', // pino
+  eu0: '#24392a', eu1: '#3b5a44', eu2: '#5d8065', eu3: '#8db08a', // eucalipto
+  pa0: '#2a4a14', pa1: '#4f7c1e', pa2: '#7fae2e', pa3: '#b8d860', trunk: '#7a5634', // palmera
+  ja0: '#3e2a66', ja1: '#6a4aa8', ja2: '#9a78d8', ja3: '#c8aaf4', // jacarandá
+  ro0: '#3a1c2c', ro1: '#a33c5c', ro2: '#e0688a', ro3: '#ffa8c0', // ciruelo en flor
+  // flores
+  fPink: '#ff8ac8', fYel: '#ffd84a', fWhite: '#f6f1e0', fRed: '#e8524a', fLila: '#b48cf0', soil: '#4a3424',
+  // autos
+  glass: '#9cc8de', glassD: '#4c7a92', tire: '#121410',
+  // otros
+  lampPost: '#2c302a', lampLight: '#ffe8a0', reed: '#6a7a2c', reed2: '#9aa840', reedD: '#3c4a1a',
+  hull: '#e8e2d0', hullD: '#a49c86', oar: '#8a6a40',
+};
+
+const cache = new Map();
+function make(w, h, fn) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d');
+  const set = (x, y, c) => { if (x < 0 || y < 0 || x >= w || y >= h) return; ctx.fillStyle = c; ctx.fillRect(x | 0, y | 0, 1, 1); };
+  fn(set, ctx);
+  return cv;
+}
+const memo = (key, f) => { let v = cache.get(key); if (!v) { v = f(); cache.set(key, v); } return v; };
+
+const LX = -0.62, LY = -0.78; // dirección de la luz
+
+// Copa redondeada hecha de varios bultos, con luz, sombra propia, borde y moteado.
+function canopy(R, tones, seed, opt = {}) {
+  const r = rng(seed);
+  const n = opt.lumps || 5 + Math.floor(R / 3);
+  const lumps = [{ x: 0, y: 0, r: R * 0.72 }];
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, d = R * (0.25 + r() * 0.38);
+    lumps.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: R * (0.36 + r() * 0.24) * (opt.spread || 1) });
+  }
+  const S = Math.ceil(R * 2 + 4);
+  const c = S / 2;
+  const inside = (x, y) => {
+    let best = null, bv = -Infinity;
+    for (const l of lumps) {
+      const dx = x - l.x, dy = y - l.y;
+      const v = 1 - Math.hypot(dx, dy) / l.r;
+      if (v > bv) { bv = v; best = l; }
+    }
+    return bv >= 0 ? { l: best, v: bv } : null;
+  };
+  return make(S, S, (set) => {
+    const grid = [];
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const px = x + 0.5 - c, py = y + 0.5 - c;
+      const h = inside(px, py);
+      if (!h) continue;
+      const dx = (px - h.l.x) / h.l.r, dy = (py - h.l.y) / h.l.r;
+      let lit = -(dx * LX + dy * LY) * 0.9 + h.v * 0.35 + (r() - 0.5) * (opt.noise || 0.35);
+      // sombra general hacia abajo a la derecha
+      lit -= ((px + py) / (R * 2.8)) * 0.6;
+      const t = lit > 0.55 ? 3 : lit > 0.12 ? 2 : lit > -0.35 ? 1 : 0;
+      grid.push([x, y, t]);
+    }
+    const has = new Set(grid.map(([x, y]) => x + ',' + y));
+    for (const [x, y, t] of grid) {
+      const edge = !has.has(x + 1 + ',' + y) || !has.has(x - 1 + ',' + y) || !has.has(x + ',' + (y + 1)) || !has.has(x + ',' + (y - 1));
+      set(x, y, edge ? (x + y > S ? tones[0] : tones[Math.max(0, t - 1)]) : tones[t]);
+    }
+    if (opt.blossom) {
+      for (const [x, y, t] of grid) if (t >= 2 && r() < 0.18) set(x, y, opt.blossom[r() < 0.6 ? 0 : 1]);
+    }
+  });
+}
+
+export function treeSprite(kind, Rm, pxm, variant = 0) {
+  const R = Math.max(4, Math.round(Rm * pxm));
+  return memo(`t:${kind}:${R}:${variant}`, () => {
+    const seed = R * 977 + variant * 131 + kind.length * 17;
+    switch (kind) {
+      case 'pine': return pine(R, seed);
+      case 'palm': return palm(R, seed);
+      case 'euca': return canopy(R, [SP.eu0, SP.eu1, SP.eu2, SP.eu3], seed, { lumps: 9, spread: 0.8, noise: 0.6 });
+      case 'jaca': return canopy(R, [SP.ja0, SP.ja1, SP.ja2, SP.ja3], seed, { noise: 0.5 });
+      case 'rose': return canopy(R, [SP.ro0, SP.ro1, SP.ro2, SP.ro3], seed, { noise: 0.5 });
+      case 'bush': return canopy(R, [SP.pl0, SP.pl1, SP.pl2, SP.pl3], seed, { lumps: 3, noise: 0.5, blossom: variant % 2 ? [SP.fPink, SP.fWhite] : null });
+      default: return canopy(R, [SP.pl0, SP.pl1, SP.pl2, SP.pl3], seed);
+    }
+  });
+}
+
+// Pino: estrella de ramas en capas, oscuro, con puntas claras.
+function pine(R, seed) {
+  const r = rng(seed);
+  const S = R * 2 + 3, c = S / 2;
+  const arms = 9 + Math.floor(r() * 4);
+  const ph = r() * 6;
+  return make(S, S, (set) => {
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const px = x + 0.5 - c, py = y + 0.5 - c;
+      const d = Math.hypot(px, py), a = Math.atan2(py, px);
+      const spike = 0.72 + 0.28 * Math.abs(Math.cos((a * arms) / 2 + ph));
+      if (d > R * spike) continue;
+      const k = d / R;
+      let lit = -(px * LX + py * LY) / R * 0.8 + (1 - k) * 0.3 + (r() - 0.5) * 0.4;
+      const ring = Math.abs(Math.sin(k * 7.5)) < 0.22;
+      const t = ring ? 0 : lit > 0.5 ? 3 : lit > 0.05 ? 2 : lit > -0.4 ? 1 : 0;
+      set(x, y, [SP.pi0, SP.pi1, SP.pi2, SP.pi3][t]);
+    }
+    set(c - 0.5, c - 0.5, SP.pi3);
+  });
+}
+
+// Palmera canaria: hojas largas en abanico desde el centro.
+function palm(R, seed) {
+  const r = rng(seed);
+  const S = R * 2 + 3, c = S / 2;
+  const n = 9 + Math.floor(r() * 3);
+  return make(S, S, (set) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + r() * 0.3;
+      const len = R * (0.85 + r() * 0.15);
+      const curl = (r() - 0.5) * 0.5;
+      for (let s = 0; s < len; s += 0.5) {
+        const t = s / len;
+        const aa = a + curl * t * t;
+        const x = c + Math.cos(aa) * s, y = c + Math.sin(aa) * s;
+        const lit = -(Math.cos(aa) * LX + Math.sin(aa) * LY);
+        const col = t > 0.85 ? SP.pa1 : lit > 0.3 ? SP.pa3 : lit > -0.3 ? SP.pa2 : SP.pa1;
+        set(x, y, col);
+        // foliolos
+        const w = Math.sin(t * Math.PI) * 2.2;
+        if (w > 0.8) {
+          const nx = -Math.sin(aa), ny = Math.cos(aa);
+          set(x + nx * w, y + ny * w, lit > 0 ? SP.pa2 : SP.pa0);
+          set(x - nx * w, y - ny * w, lit > 0 ? SP.pa2 : SP.pa0);
+        }
+      }
+    }
+    set(c - 1, c - 1, SP.pa0); set(c, c - 1, SP.trunk); set(c - 1, c, SP.trunk); set(c, c, SP.pa0);
+  });
+}
+
+// Auto estacionado visto desde arriba (horizontal; vert = girado 90°).
+const CAR_COLORS = [
+  ['#c8c4b8', '#8e8a80', '#e8e4d8'], ['#a83a34', '#6e2420', '#d05a4c'], ['#2c4a7a', '#1a2e50', '#4a6ea8'],
+  ['#3a3c3e', '#1e2022', '#5a5e60'], ['#e2dcc8', '#a8a290', '#fff8e4'], ['#4a6a3a', '#2e4424', '#6a8e54'],
+  ['#d8a838', '#9a7420', '#f0cc60'], ['#7a2a5a', '#4e183a', '#a84a82'],
+];
+export function carSprite(ci, vert) {
+  return memo(`car:${ci}:${vert}`, () => {
+    const [b, d, h] = CAR_COLORS[ci % CAR_COLORS.length];
+    const W = 25, H = 11;
+    const rows = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let c = null;
+      const inBody = !((x < 1 || x > W - 2) && (y < 2 || y > H - 3)) && !((x < 2 || x > W - 3) && (y < 1 || y > H - 2));
+      if (!inBody) {
+        if ((x === 4 || x === 5 || x === W - 6 || x === W - 5) && (y === 0 || y === H - 1)) c = SP.tire;
+      } else {
+        c = b;
+        if (y === 0 || y === H - 1 || x === 0 || x === W - 1) c = d;
+        else if (y === 1 || x === 1) c = h;
+        if (x >= 6 && x <= 8 && y >= 2 && y <= H - 3) c = x === 6 ? SP.glassD : SP.glass; // parabrisas
+        if (x >= W - 7 && x <= W - 6 && y >= 2 && y <= H - 3) c = SP.glassD; // luneta
+        if (x >= 9 && x <= W - 8 && (y === 2 || y === H - 3)) c = d; // techo
+        if (x === W - 1 && (y === 2 || y === H - 3)) c = '#e8524a';
+        if (x === 0 && (y === 2 || y === H - 3)) c = '#fff4c0';
+      }
+      if (c) rows.push([x, y, c]);
+    }
+    return make(vert ? H : W, vert ? W : H, (set) => { for (const [x, y, c] of rows) vert ? set(y, x, c) : set(x, y, c); });
+  });
+}
+
+// Bus (micro) estacionado en un paradero.
+export function busSprite(vert) {
+  return memo(`bus:${vert}`, () => {
+    const W = 66, H = 15, rows = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      let c = '#e8e0c8';
+      if (y === 0 || y === H - 1 || x === 0 || x === W - 1) c = '#5a5444';
+      else if (y === 1) c = '#fffaf0';
+      else if (y >= 4 && y <= H - 5 && x > 6 && x < W - 4 && x % 10 < 6) c = '#c8c0a8';
+      if (x > 0 && x < W - 1 && (y === 2 || y === H - 3)) c = '#2a8a6a';
+      if (x >= 2 && x <= 4 && y > 1 && y < H - 2) c = SP.glass;
+      rows.push([x, y, c]);
+    }
+    return make(vert ? H : W, vert ? W : H, (set) => { for (const [x, y, c] of rows) vert ? set(y, x, c) : set(x, y, c); });
+  });
+}
+
+export function lampSprite() {
+  return memo('lamp', () => make(4, 4, (set) => {
+    set(1, 1, SP.lampPost); set(2, 1, SP.lampPost); set(1, 2, SP.lampPost); set(2, 2, SP.lampLight);
+    set(1, 0, SP.lampLight); set(0, 1, SP.lampLight);
+  }));
+}
+
+export function reedSprite(v) {
+  return memo('reed' + v, () => {
+    const r = rng(77 + v * 13);
+    return make(25, 25, (set) => {
+      for (let i = 0; i < 90; i++) {
+        const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 10.5;
+        const x = 12.5 + Math.cos(a) * d, y = 12.5 + Math.sin(a) * d;
+        set(x + 1, y + 1, SP.reedD);
+        set(x, y, r() < 0.35 ? SP.reed2 : SP.reed);
+        if (r() < 0.4) set(x, y - 1, SP.reed2);
+      }
+      for (let i = 0; i < 6; i++) { const x = 5 + r() * 15, y = 5 + r() * 15; set(x, y, '#6a3e22'); set(x, y + 1, '#8a5430'); }
+    });
+  });
+}
+
+export function lilySprite(v) {
+  return memo('lily' + v, () => {
+    const r = rng(311 + v * 7);
+    return make(20, 20, (set) => {
+      for (let k = 0; k < 6; k++) {
+        const cx = 3 + r() * 14, cy = 3 + r() * 14, rad = 1.6 + r() * 1.6;
+        for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= rad * rad && !(x > 0 && y === 0)) set(cx + x, cy + y, x + y < 0 ? '#5a9a3a' : '#3e7a2a');
+      }
+      if (v % 2 === 0) { set(9, 9, SP.fPink); set(10, 9, SP.fWhite); set(9, 10, SP.fPink); set(10, 10, SP.fPink); }
+    });
+  });
+}
+
+export function boatSprite(vert) {
+  return memo('boat' + vert, () => {
+    const W = 22, H = 7, rows = [];
+    for (let x = 0; x < W; x++) {
+      const half = Math.min(2, Math.floor(Math.min(x, W - 1 - x) / 3));
+      for (let y = 3 - half; y <= 3 + half; y++) rows.push([x, y, y === 3 + half ? SP.hullD : SP.hull]);
+    }
+    for (const ox of [6, 11, 16]) { rows.push([ox, 0, SP.oar], [ox, 1, SP.oar], [ox, 5, SP.oar], [ox, 6, SP.oar], [ox, 3, '#e8524a']); }
+    return make(vert ? H : W, vert ? W : H, (set) => { for (const [x, y, c] of rows) vert ? set(y, x, c) : set(x, y, c); });
+  });
+}
+
+// Macizo de flores (un regalo para Konstanza: hay flores en todos los parques).
+export function flowerbed(wpx, hpx, seed, round = true) {
+  return memo(`fb:${wpx}:${hpx}:${seed}:${round}`, () => {
+    const r = rng(seed);
+    const pal = [[SP.fPink, SP.fWhite], [SP.fYel, SP.fRed], [SP.fLila, SP.fPink], [SP.fRed, SP.fYel], [SP.fWhite, SP.fLila]][seed % 5];
+    return make(wpx, hpx, (set) => {
+      for (let y = 0; y < hpx; y++) for (let x = 0; x < wpx; x++) {
+        const dx = (x + 0.5) / wpx * 2 - 1, dy = (y + 0.5) / hpx * 2 - 1;
+        const d = round ? dx * dx + dy * dy : Math.max(Math.abs(dx), Math.abs(dy)) ** 2;
+        if (d > 1) continue;
+        const edge = d > 0.72;
+        let c = edge ? '#2e5a22' : SP.soil;
+        if (!edge) {
+          const v = r();
+          if (v < 0.38) c = '#3a6a28';
+          if (v < 0.5 && (x + y * 2) % 3 === 0) c = pal[0];
+          else if (v > 0.82) c = pal[1];
+        }
+        set(x, y, c);
+      }
+    });
+  });
+}
+
+export const SPRITE_COLORS = Object.values(SP).concat(CAR_COLORS.flat());
