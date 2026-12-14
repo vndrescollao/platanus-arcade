@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { W, H, PAL } from '../config.js';
 import { game, saveGame } from '../state.js';
-import { inputs, connectedPads } from '../input.js';
+import { inputs, connectedPads, resetPads } from '../input.js';
 import { drawOverview } from '../world/render.js';
 import { txt, setTxt } from '../ui.js';
 import { sfx, playMusic, unlockAudio, setMuted } from '../audio.js';
@@ -12,6 +12,7 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     game.cup = null;
+    resetPads();
     if (!this.textures.exists('overview')) this.textures.addCanvas('overview', drawOverview(this.registry.get('world'), 0.25));
     this.bg = this.add.image(0, 0, 'overview').setOrigin(0, 0).setScale(2).setAlpha(0.45);
     const shade = this.add.graphics();

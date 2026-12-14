@@ -1,7 +1,8 @@
 // Punto de entrada: configura Phaser y registra las escenas.
 import Phaser from 'phaser';
 import { W, H, PAL } from './config.js';
-import { pollAll } from './input.js';
+import * as input from './input.js';
+const { pollAll } = input;
 import { loadGame, game } from './state.js';
 import { setMuted } from './audio.js';
 import { BootScene } from './scenes/boot.js';
@@ -33,7 +34,7 @@ async function start() {
     scene: [BootScene, TitleScene, GarageScene, SelectScene, RaceScene, HudScene, ResultsScene],
   });
   g.events.on('prestep', pollAll);
-  window.__turbo = { game: g, state: game };
+  window.__turbo = { game: g, state: game, input };
 }
 
 start();

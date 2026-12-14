@@ -35,7 +35,7 @@ npm run preview    # sirve dist/ en http://localhost:4173
 | Volver | Escape u O | Retroceso o Y | Círculo |
 | Pausa | Enter o Escape | 2 o Retroceso | Options |
 
-En carrera, Círculo usa el comodín; en los menús, vuelve atrás. El primer mando conectado es el jugador 1 y el segundo, el jugador 2. Se pueden mezclar teclado y mando. Presiona cualquier botón del mando para que el navegador lo detecte.
+En carrera, Círculo usa el comodín; en los menús, vuelve atrás. Por defecto, el primer mando conectado es el jugador 1 y el segundo, el jugador 2. En el garaje, el mando que presiona Cruz toma el lugar libre: si J1 juega con teclado, ese mando queda para J2. Se pueden mezclar teclado y mando. Presiona cualquier botón del mando para que el navegador lo detecte.
 
 ## Cómo se juega
 
