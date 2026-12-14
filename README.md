@@ -30,12 +30,12 @@ npm run preview    # sirve dist/ en http://localhost:4173
 | Acelerar / frenar | W / S | ↑ / ↓ | R2 o Cruz / L2 o Cuadrado |
 | Girar | A / D | ← / → | Stick izquierdo o cruceta |
 | Derrape (mini turbo) | Shift izq. o E | Shift der. o . | R1 / L1 |
-| Usar comodín | Q o Espacio | / o Enter | Círculo o Triángulo |
+| Usar comodín | Q o Espacio | / o R | Círculo o Triángulo |
 | Aceptar en menús | Espacio | / | Cruz |
 | Volver | Escape u O | Retroceso o Y | Círculo |
 | Pausa | Enter o Escape | 2 o Retroceso | Options |
 
-El primer mando conectado es el jugador 1 y el segundo, el jugador 2. Se pueden mezclar teclado y mando. Presiona cualquier botón del mando para que el navegador lo detecte.
+En carrera, Círculo usa el comodín; en los menús, vuelve atrás. El primer mando conectado es el jugador 1 y el segundo, el jugador 2. Se pueden mezclar teclado y mando. Presiona cualquier botón del mando para que el navegador lo detecte.
 
 ## Cómo se juega
 

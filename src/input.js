@@ -13,7 +13,7 @@ export const KEYMAP = [
   },
   {
     up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'],
-    item: ['Slash', 'Minus', 'Enter', 'KeyR', 'NumpadEnter'], drift: ['ShiftRight', 'Period', 'KeyT'],
+    item: ['Slash', 'Minus', 'KeyR', 'NumpadEnter'], drift: ['ShiftRight', 'Period', 'KeyT'],
     confirm: ['Slash', 'Minus', 'KeyR', 'NumpadEnter'], back: ['KeyY', 'Backspace'], start: ['Digit2', 'Backspace'],
   },
 ];
