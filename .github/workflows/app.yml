@@ -1,0 +1,71 @@
+# Construye la app de escritorio (macOS, Windows, Linux).
+# En main publica los instaladores en la versión "app" de GitHub Releases,
+# con enlaces fijos del tipo .../releases/download/app/Turbo-Conce-mac-arm64.dmg
+name: App de escritorio
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            script: dist:mac
+          - os: windows-latest
+            script: dist:win
+          - os: ubuntu-latest
+            script: dist:linux
+    runs-on: ${{ matrix.os }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.AppImage
+
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publicar en la versión "app"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -la out
+          gh release delete app --cleanup-tag --yes || true
+          gh release create app out/* \
+            --target "$GITHUB_SHA" \
+            --title "Turbo Conce (app de escritorio)" \
+            --latest \
+            --notes "Última versión de main ($GITHUB_SHA). Mac con chip Apple: Turbo-Conce-mac-arm64.dmg. Mac con Intel: Turbo-Conce-mac-x64.dmg. Windows: Turbo-Conce-windows.exe. Linux: Turbo-Conce-linux.AppImage. La app no está firmada por Apple: la primera vez, abre Ajustes del Sistema > Privacidad y seguridad > Abrir igualmente."
