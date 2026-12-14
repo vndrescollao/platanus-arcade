@@ -28,7 +28,8 @@ function onKey(e, down) {
   if (down) keysDown.add(e.code); else keysDown.delete(e.code);
   if (down) {
     lastKeyboardAt = performance.now();
-    KEYMAP.forEach((m, i) => { if (Object.values(m).some((codes) => codes.includes(e.code))) kbUsed[i] = true; });
+    // Sólo las teclas de acción marcan al jugador como "de teclado" (las flechas se comparten en los menús).
+    KEYMAP.forEach((m, i) => { if (['confirm', 'start', 'item', 'drift'].some((a) => m[a].includes(e.code))) kbUsed[i] = true; });
   }
 }
 // Mandos asignados explícitamente a cada jugador (índice del Gamepad) y si el jugador usó el teclado.

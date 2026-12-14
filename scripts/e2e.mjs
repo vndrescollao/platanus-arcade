@@ -46,7 +46,8 @@ await btn(1); // Círculo = volver
 await scene('title');
 check(true, 'mando PS: Círculo vuelve al título');
 // J1 con teclado y un solo mando: el mando que presiona Cruz en el garaje queda para J2.
-await p.evaluate(() => { window.__turbo.game.scene.getScene('title').sel = 1; });
+await p.evaluate(() => { window.__turbo.game.scene.getScene('title').sel = 0; });
+await key('ArrowDown'); // flecha de J2 para elegir "2 jugadores"
 await key('Space');
 await scene('garage');
 await btn(0); // Cruz: toma el lugar libre (J2)
