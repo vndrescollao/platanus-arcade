@@ -1,0 +1,96 @@
+// Prueba de punta a punta con Playwright (Chromium): menús con teclado y mando simulado,
+// carreras completas en los 3 circuitos (1 y 2 jugadores), pausa, resultados, errores y FPS.
+// Uso: npm run dev (en otra terminal) y luego npm run test:e2e [URL]
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright')); }
+import fs from 'fs';
+
+const BASE = process.argv[2] || 'http://localhost:3001/';
+const OUT = process.env.SHOTS || 'e2e-shots';
+fs.mkdirSync(OUT, { recursive: true });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+p.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+// Mando simulado (mapeo estándar): window.__pad.buttons[i] = 1 para presionar.
+await p.addInitScript(() => {
+  const pad = { id: 'Wireless Controller (STANDARD GAMEPAD Vendor: 054c)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), timestamp: 0 };
+  window.__pad = { press(i, v = 1) { pad.buttons[i] = { pressed: v > 0.5, value: v }; }, axis(i, v) { pad.axes[i] = v; }, on: false };
+  navigator.getGamepads = () => (window.__pad.on ? [pad] : []);
+});
+const wait = (ms) => p.waitForTimeout(ms);
+const key = async (k) => { await p.keyboard.down(k); await wait(80); await p.keyboard.up(k); await wait(120); };
+const btn = async (i) => { await p.evaluate((i) => window.__pad.press(i, 1), i); await wait(80); await p.evaluate((i) => window.__pad.press(i, 0), i); await wait(120); };
+const scene = (s, t = 60000) => p.waitForFunction((s) => window.__turbo && window.__turbo.scene === s, s, { timeout: t });
+const check = (cond, msg) => { if (!cond) { console.log('FALLA: ' + msg); process.exitCode = 1; } else console.log('ok  ' + msg); };
+
+await p.goto(BASE);
+await scene('title');
+check(true, 'título cargó');
+
+// --- Mando: navegar con cruceta y Cruz ---
+await p.evaluate(() => { window.__pad.on = true; });
+await btn(13); // abajo → 2 jugadores
+await btn(12); // arriba → 1 jugador
+await btn(0); // Cruz
+await scene('garage');
+check(true, 'mando PS: título → garaje');
+await btn(15); // derecha: cambia personaje
+const ch = await p.evaluate(() => window.__turbo.state.sel[0].charId);
+check(ch !== 'andres', 'mando PS: cambia personaje (' + ch + ')');
+await btn(14); // vuelve a Andrés
+await btn(1); // Círculo = volver
+await scene('title');
+check(true, 'mando PS: Círculo vuelve al título');
+await p.evaluate(() => { window.__pad.on = false; });
+
+async function race({ players, circuit, laps, speed, shots, fpsCheck }) {
+  await scene('title');
+  await p.evaluate((n) => { window.__turbo.game.scene.getScene('title').sel = n - 1; }, players);
+  await key('Space');
+  await scene('garage');
+  if (shots) await p.screenshot({ path: `${OUT}/garage-${players}p.png` });
+  await key('Enter');
+  if (players === 2) await key('Digit2');
+  await scene('select');
+  await p.evaluate(([c, l]) => { window.__turbo.state.circuit = c; window.__turbo.state.laps = l; }, [circuit, laps]);
+  await key('KeyD'); await key('KeyA'); // refresca
+  if (shots) await p.screenshot({ path: `${OUT}/select-${circuit}.png` });
+  await p.evaluate(([s]) => { window.__turbo.state.test = { autopilot: true, speed: s }; }, [fpsCheck ? 1 : speed]);
+  await key('Enter');
+  await p.waitForFunction(() => window.__turbo.race && window.__turbo.race.sim, null, { timeout: 60000 });
+  check(true, `carrera ${circuit} ${players}J inició`);
+  if (fpsCheck) {
+    await wait(8000);
+    const f = await p.evaluate(() => { const r = window.__turbo.race; const ms = r.frameMs.slice(-400); ms.sort((a, b) => a - b);
+      return { fps: window.__turbo.game.loop.actualFps, p50: ms[Math.floor(ms.length / 2)], p95: ms[Math.floor(ms.length * 0.95)], max: ms[ms.length - 1] }; });
+    console.log(`     FPS ${f.fps.toFixed(1)} · update+render JS p50 ${f.p50.toFixed(2)} ms · p95 ${f.p95.toFixed(2)} ms · máx ${f.max.toFixed(1)} ms`);
+    check(f.fps > 50, 'FPS estable (>50)');
+    // Pausa con Enter y vuelta con Escape
+    await key('Enter');
+    check(await p.evaluate(() => window.__turbo.race.paused), 'pausa activa');
+    await p.screenshot({ path: `${OUT}/pausa.png` });
+    await key('Escape');
+    check(!(await p.evaluate(() => window.__turbo.race.paused)), 'pausa se cierra');
+    await p.evaluate(([s]) => { window.__turbo.state.test.speed = s; }, [speed]);
+  } else await wait(6000);
+  if (shots) await p.screenshot({ path: `${OUT}/race-${circuit}-${players}p.png` });
+  await scene('results', 600000);
+  const res = await p.evaluate(() => window.__turbo.results);
+  check(res.length === 8, `resultados con 8 corredores (${res.map((r) => r.name).join(', ')})`);
+  await wait(400);
+  if (shots) await p.screenshot({ path: `${OUT}/results-${circuit}.png` });
+  // MENÚ = tercera opción
+  await key('KeyD'); await key('KeyD'); await key('Space');
+  await scene('title');
+}
+
+await race({ players: 1, circuit: 'centro', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 2, circuit: 'puentes', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 1, circuit: 'cerro', laps: 1, speed: 6, shots: true });
+
+check(errors.length === 0, 'sin errores en consola' + (errors.length ? ':\n' + errors.slice(0, 10).join('\n') : ''));
+await b.close();

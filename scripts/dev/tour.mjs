@@ -1,0 +1,37 @@
+// Recorrido rápido con capturas: título → garaje → circuitos → carrera.
+import { createRequire } from 'module'; const require = createRequire(import.meta.url); const { chromium } = require('playwright');
+const [base = 'http://localhost:3001/', outDir = '/tmp/claude-0/shots', players = '1', circuit = ''] = process.argv.slice(2);
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
+const errs = [];
+p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(m.type() + ': ' + m.text()); });
+p.on('pageerror', (e) => errs.push('PAGEERR ' + e.message + '\n' + e.stack));
+const key = async (k, ms = 90) => { await p.keyboard.down(k); await p.waitForTimeout(ms); await p.keyboard.up(k); await p.waitForTimeout(120); };
+const scene = (s) => p.waitForFunction((s) => window.__turbo && window.__turbo.scene === s, s, { timeout: 30000 });
+await p.goto(base);
+await scene('title');
+await p.waitForTimeout(500);
+await p.screenshot({ path: outDir + '/t-title.png' });
+if (players === '2') await key('KeyS');
+await key('Space');
+await scene('garage');
+await p.waitForTimeout(300);
+await p.screenshot({ path: outDir + '/t-garage.png' });
+await key('Enter');
+if (players === '2') await key('Digit2');
+await scene('select');
+if (circuit) for (let i = 0; i < +circuit; i++) { await key('KeyW'); }
+await p.waitForTimeout(300);
+await p.screenshot({ path: outDir + '/t-select.png' });
+await p.evaluate(() => { window.__turbo.state.test = { autopilot: true }; });
+await key('Enter');
+await p.waitForFunction(() => window.__turbo.race && window.__turbo.race.sim, null, { timeout: 30000 });
+await p.waitForTimeout(1500);
+await p.screenshot({ path: outDir + '/t-count.png' });
+await p.waitForTimeout(+(process.env.WAIT || 12000));
+await p.screenshot({ path: outDir + '/t-race.png' });
+const st = await p.evaluate(() => { const r = window.__turbo.race; const f = r.frameMs.slice(-300); const k = r.humans[0];
+  return { phase: r.sim.phase, t: r.sim.raceTime.toFixed(1), speed: Math.hypot(k.vx, k.vy).toFixed(1), rank: k.rank, prog: k.prog.toFixed(0), bake: r.chunks.bakeMs.slice(-10).map((x) => x.toFixed(1)), upd: (f.reduce((a, c) => a + c, 0) / f.length).toFixed(2), maxUpd: Math.max(...f).toFixed(1), fps: window.__turbo.game.loop.actualFps.toFixed(1) }; });
+console.log(JSON.stringify(st));
+console.log(errs.slice(0, 15).join('\n'));
+await b.close();
