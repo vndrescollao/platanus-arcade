@@ -24,6 +24,7 @@ export class RaceSim {
     this.projectiles = [];
     this.traps = [];
     this.finishOrder = [];
+    this.stats = { rescues: [] };
     this.boxes = track.itemRows.flatMap((r) => r.boxes.map((b) => ({ ...b, t: 0 })));
     this.karts = racers.map((r, i) => this.makeKart(r, i));
     this.placeGrid();
@@ -326,6 +327,11 @@ export class RaceSim {
   }
 
   respawn(k) {
+    // Si cayó poco más adelante del último punto seguro (p. ej. tras un salto), reaparece donde cayó.
+    const t = this.track;
+    const n = t.nearestLocal(k.x, k.y, k.idx);
+    let ahead = n.s - k.lastSafeS; if (ahead < -t.length / 2) ahead += t.length; if (ahead > t.length / 2) ahead -= t.length;
+    if (ahead > 0 && ahead < 90) k.lastSafeS = n.s;
     const p = this.track.pointAt(k.lastSafeS - 3);
     k.x = p.x; k.y = p.y; k.h = p.a; k.idx = p.i;
     k.vx = k.vy = 0; k.vF = 0; k.z = 0; k.vz = 0; k.air = false;
@@ -364,11 +370,11 @@ export class RaceSim {
       impact = -vn;
       const e = k.superT > 0 ? 0.6 : 0.25;
       k.vx -= (1 + e) * vn * nx; k.vy -= (1 + e) * vn * ny;
-      const fr = impact > 6 ? 0.82 : 0.95;
+      const fr = impact > 8 ? 0.8 : impact > 4 ? 0.93 : 0.995;
       k.vx *= fr; k.vy *= fr;
-      if (impact > 3.5 && this.time - k.lastBump > 0.25) {
+      if (impact > 3.5 && this.time - k.lastBump > 0.4) {
         k.lastBump = this.time;
-        if (this.wear && k.superT <= 0) this.damage(k, (impact - 3.5) * 1.5);
+        if (this.wear && k.superT <= 0) this.damage(k, (impact - 5) * 0.9);
         this.emit({ type: 'bump', k, impact });
       }
     }
@@ -637,6 +643,14 @@ export class RaceSim {
   }
 
   // ---------- IA ----------
+  clearLine(x0, y0, x1, y1) {
+    const t = this.track;
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    const n = Math.ceil(d / 1.5);
+    for (let i = 1; i < n; i++) if (t.solidAt(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
+    return true;
+  }
+
   aiControl(k, dt, leaderHumanProg) {
     const t = this.track;
     const ai = k.ai;
@@ -657,7 +671,9 @@ export class RaceSim {
         if (d > 0 && d < 30) {
           const key = sc.name + '|' + Math.floor(k.prog / t.length);
           if (ai.scRoll[key] === undefined) ai.scRoll[key] = this.rand() < (sc.risky ? 0.3 : 0.55) * this.diff.itemSkill + (k.finished ? 0 : 0.1);
-          if (ai.scRoll[key] && Math.hypot(sc.pts[0][0] - k.x, sc.pts[0][1] - k.y) < 22) { ai.sc = sc; ai.scI = 0; }
+          const dx = sc.p[3][0] - k.x, dy = sc.p[3][1] - k.y;
+          const aligned = Math.abs(angDiff(k.h, Math.atan2(dy, dx))) < 0.9;
+          if (ai.scRoll[key] && d < 16 && aligned && Math.hypot(sc.pts[0][0] - k.x, sc.pts[0][1] - k.y) < 16) { ai.sc = sc; ai.scI = 0; }
         }
       }
     }
@@ -666,14 +682,20 @@ export class RaceSim {
       const sc = ai.sc;
       while (ai.scI < sc.p.length - 1 && Math.hypot(sc.p[ai.scI][0] - k.x, sc.p[ai.scI][1] - k.y) < 8 + speed * 0.25) ai.scI++;
       [tx, ty] = sc.p[Math.min(sc.p.length - 1, ai.scI + 2)];
+      if (!this.clearLine(k.x, k.y, tx, ty)) [tx, ty] = sc.p[Math.min(sc.p.length - 1, ai.scI + 1)];
       if (ai.scI >= sc.p.length - 2 || (Math.hypot(sc.p[sc.p.length - 1][0] - k.x, sc.p[sc.p.length - 1][1] - k.y) < 14)) ai.sc = null;
       if (k.fallT > 0) ai.sc = null;
     } else {
-      const look = 9 + speed * 0.42;
-      const p = t.pointAt(k.s + look);
-      const lw = t.c.width * 0.35 * ai.lane;
-      tx = p.x + Math.cos(p.a + Math.PI / 2) * lw;
-      ty = p.y + Math.sin(p.a + Math.PI / 2) * lw;
+      // Mira adelante; si hay un muro entre medio (esquinas), acorta la mirada.
+      let look = 9 + speed * 0.42;
+      for (let tries = 0; tries < 5; tries++) {
+        const p = t.pointAt(k.s + look);
+        const lw = t.c.width * 0.35 * ai.lane * (tries ? 0 : 1);
+        tx = p.x + Math.cos(p.a + Math.PI / 2) * lw;
+        ty = p.y + Math.sin(p.a + Math.PI / 2) * lw;
+        if (this.clearLine(k.x, k.y, tx, ty)) break;
+        look *= 0.6;
+      }
     }
     const want = Math.atan2(ty - k.y, tx - k.x);
     let err = angDiff(k.h, want);
@@ -693,6 +715,19 @@ export class RaceSim {
       else if (k.drift.on) out.drift = true;
     }
     if (Math.abs(err) > 1.4 && speed > 10) out.throttle = 0.2;
+    if (ai.sc && Math.abs(err) > 0.45 && speed > 14) out.throttle = speed > 22 ? -0.7 : 0;
+
+    // Vigilante de progreso: si no avanza en 4 s, se rescata (evita quedar pegado para siempre).
+    if (this.phase !== 'countdown' && !k.finished && k.fallT <= 0) {
+      ai.wdT = (ai.wdT || 0) + dt;
+      if (ai.wdProg === undefined || k.prog > ai.wdProg + 6) { ai.wdProg = k.prog; ai.wdT = 0; }
+      if (ai.wdT > 3) {
+        ai.wdT = 0; ai.reverseT = 0; ai.stuckT = 0; ai.sc = null;
+        this.stats.rescues.push([Math.round(k.x), Math.round(k.y), k.char.id, Math.round(this.raceTime)]);
+        this.fall(k, true);
+        return out;
+      }
+    }
 
     // Atascado
     if (ai.reverseT > 0) {

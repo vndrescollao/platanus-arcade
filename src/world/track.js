@@ -6,6 +6,18 @@ import { distToSeg } from '../util.js';
 
 const MARGIN = 150;
 
+// Suaviza sólo cerca de las esquinas (radio r) para que la línea central siga las calles.
+function cornerPts(pts, r = 14) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const d = Math.min(r, L / 2.2) / L;
+    out.push(a, [a[0] + (b[0] - a[0]) * d, a[1] + (b[1] - a[1]) * d], [b[0] - (b[0] - a[0]) * d, b[1] - (b[1] - a[1]) * d]);
+  }
+  return out;
+}
+
 function chaikin(pts, iters) {
   let p = pts;
   for (let k = 0; k < iters; k++) {
@@ -47,7 +59,7 @@ export class Track {
     this.c = circuit;
     this.world = world;
     // Línea central suavizada (para progreso e IA). Rotamos para que la meta sea el índice 0.
-    const smooth = chaikin(circuit.route, 3);
+    const smooth = chaikin(cornerPts(circuit.route), 3);
     let pts = resample(smooth, 2, true);
     let best = 0, bd = Infinity;
     const [sx, sy] = circuit.route[0];
@@ -170,7 +182,18 @@ export class Track {
     }
     const img = ctx.getImageData(0, 0, rw, rh).data;
     const grid = new Uint8Array(rw * rh);
-    for (let i = 0; i < rw * rh; i++) grid[i] = Math.min(12, Math.round(img[i * 4] / 20));
+    // Los bordes antialias mezclan códigos (p. ej. calle+edificio = "agua"): se toman del vecino exacto.
+    const exact = (i) => { const r = img[i * 4]; return r % 20 === 0 ? r / 20 : -1; };
+    for (let i = 0; i < rw * rh; i++) {
+      let c = exact(i);
+      if (c < 0) {
+        const x = i % rw;
+        const nb = [x > 0 ? i - 1 : -1, i - rw, x < rw - 1 ? i + 1 : -1, i + rw];
+        for (const j of nb) { if (j >= 0 && j < rw * rh) { const e = exact(j); if (e >= 0) { c = e; break; } } }
+        if (c < 0) c = Math.round(img[i * 4] / 20);
+      }
+      grid[i] = Math.min(12, c);
+    }
 
     // Corredor: lo que queda fuera de la ruta y sus atajos se cierra con vallas.
     const cc = document.createElement('canvas');
@@ -189,6 +212,8 @@ export class Track {
       sc.pts.forEach(([x, y], i) => (i ? c2.lineTo(x, y) : c2.moveTo(x, y)));
       c2.stroke();
     }
+    c2.fillStyle = '#fff';
+    for (const poly of this.c.open || []) { c2.beginPath(); poly.forEach(([x, y], i) => (i ? c2.lineTo(x, y) : c2.moveTo(x, y))); c2.closePath(); c2.fill(); }
     const cm = c2.getImageData(0, 0, rw, rh).data;
     this.inCorr = new Uint8Array(rw * rh);
     for (let i = 0; i < rw * rh; i++) {

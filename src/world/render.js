@@ -236,7 +236,10 @@ export class ChunkRenderer {
     if (!slot) {
       ChunkRenderer.uid = (ChunkRenderer.uid || 0) + 1;
       const key = 'chunk' + ChunkRenderer.uid;
-      const tex = this.scene.textures.createCanvas(key, this.size, this.size);
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = this.size;
+      cv.getContext('2d', { willReadFrequently: true });
+      const tex = this.scene.textures.addCanvas(key, cv);
       const img = this.scene.add.image(0, 0, key).setOrigin(0, 0).setDepth(this.depth);
       img.setScale(1 / PXM);
       slot = { tex, img, key };
@@ -407,7 +410,7 @@ export class ChunkRenderer {
 export function drawOverview(world, scale, x0 = 0, y0 = 0, w = 2700, h = 3300) {
   const cv = document.createElement('canvas');
   cv.width = Math.ceil(w * scale); cv.height = Math.ceil(h * scale);
-  const ctx = cv.getContext('2d');
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
   ctx.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
   for (const f of world.features) {
     if (f.bb[2] < x0 || f.bb[0] > x0 + w || f.bb[3] < y0 || f.bb[1] > y0 + h) continue;

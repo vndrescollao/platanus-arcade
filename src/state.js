@@ -25,7 +25,7 @@ export const game = {
   mode: 'race', // 'race' | 'cup'
   difficulty: 1, // 0 baja, 1 media, 2 alta
   wear: true,
-  laps: 3,
+  laps: 2,
   cup: null, // { index, points: {charId: pts}, results: [] }
   records: {}, // circuitId -> { lap, race, lapBy, raceBy }
   muted: false,

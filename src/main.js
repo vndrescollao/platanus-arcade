@@ -1,0 +1,39 @@
+// Punto de entrada: configura Phaser y registra las escenas.
+import Phaser from 'phaser';
+import { W, H, PAL } from './config.js';
+import { pollAll } from './input.js';
+import { loadGame, game } from './state.js';
+import { setMuted } from './audio.js';
+import { BootScene } from './scenes/boot.js';
+import { TitleScene } from './scenes/title.js';
+import { GarageScene } from './scenes/garage.js';
+import { SelectScene } from './scenes/select.js';
+import { RaceScene } from './scenes/race.js';
+import { HudScene } from './scenes/hud.js';
+import { ResultsScene } from './scenes/results.js';
+
+async function start() {
+  await loadGame();
+  setMuted(game.muted);
+  const params = new URLSearchParams(location.search);
+  const g = new Phaser.Game({
+    type: params.has('canvas') ? Phaser.CANVAS : Phaser.AUTO,
+    parent: 'game-root',
+    width: W,
+    height: H,
+    backgroundColor: PAL.bgCss,
+    pixelArt: true,
+    roundPixels: false,
+    antialias: false,
+    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    fps: { target: 60, smoothStep: true },
+    input: { keyboard: false, mouse: false, touch: false, gamepad: false },
+    audio: { noAudio: true },
+    banner: false,
+    scene: [BootScene, TitleScene, GarageScene, SelectScene, RaceScene, HudScene, ResultsScene],
+  });
+  g.events.on('prestep', pollAll);
+  window.__turbo = { game: g, state: game };
+}
+
+start();

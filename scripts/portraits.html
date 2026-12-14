@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><body style="margin:0;background:#0b0f03">
+<canvas id="c" width="1280" height="440" style="image-rendering:pixelated"></canvas>
+<script type="module">
+import { CHARACTERS } from '../src/data/characters.js';
+import { portrait48 } from '../src/gfx/portraits.js';
+import { pxText, PX } from '../src/gfx/pixel.js';
+const c = document.getElementById('c').getContext('2d');
+c.imageSmoothingEnabled=false;
+c.fillStyle='#0b0f03'; c.fillRect(0,0,1280,440);
+const lab=(t,x,y,col,s=2)=>{const p=new PX(t.length*6,8);pxText(p,0,0,t,col);c.drawImage(p.canvas(s),x,y);};
+CHARACTERS.forEach((ch,i)=>{ const x=10+(i%4)*318, y=10+Math.floor(i/4)*215;
+  c.fillStyle='#3a3a0a'; c.fillRect(x,y,196,196); c.fillStyle='#141a04'; c.fillRect(x+2,y+2,192,192);
+  c.drawImage(portrait48(ch.id).canvas(4), x+2, y+2);
+  c.drawImage(portrait48(ch.id).canvas(2), x+204, y+2);
+  c.drawImage(portrait48(ch.id).canvas(1), x+204, y+104);
+  lab(ch.name, x+204, y+170, ch.color); });
+window.done=true;
+</script></body></html>

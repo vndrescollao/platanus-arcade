@@ -148,6 +148,8 @@ export function buildWorld() {
   line('sidewalk', [[1300, 1080], diagEnd], 24, 4);
   line('road', [[1300, 1080], diagEnd], 16, 5, { name: 'DIAGONAL', avenue: true });
   label('DIAGONAL P. AGUIRRE CERDA', 1420, 932, Math.atan2(diagEnd[1] - 1080, diagEnd[0] - 1300));
+  // Explanada en la esquina entre la Diagonal y Víctor Lamas (sin edificio en la punta)
+  poly('plaza', [[1622, 664], [1648, 644], [1656, 646], [1656, 700]], 4);
   // Rotonda del Arco UdeC
   line('road', ellipse(ROTONDA.x, ROTONDA.y, ROTONDA.r, ROTONDA.r, 36, true), 12, 5, { name: 'ROTONDA' });
   circle('park', ROTONDA.x, ROTONDA.y, ROTONDA.r - 6, 6);

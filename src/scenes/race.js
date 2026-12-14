@@ -1,0 +1,392 @@
+// Escena de carrera: mundo pixelado, cámaras giratorias (1 o 2 jugadores), sprites y efectos.
+import Phaser from 'phaser';
+import { W, H, PXM, FIXED_DT, DIFFICULTIES } from '../config.js';
+import { game } from '../state.js';
+import { inputs } from '../input.js';
+import { CHARACTERS } from '../data/characters.js';
+import { defaultBuild } from '../data/vehicles.js';
+import { circuitById } from '../data/circuits.js';
+import { Track } from '../world/track.js';
+import { ChunkRenderer } from '../world/render.js';
+import { RaceSim, NO_INPUT } from '../race/sim.js';
+import { vehicleTex } from './boot.js';
+import { sfx, Engine, playMusic, stopMusic, unlockAudio } from '../audio.js';
+import { angDiff, clamp, lerp, cssToNum } from '../util.js';
+
+const S = 1 / PXM; // escala de sprites: textura a 6 px/m
+const PCOL = { spark1: 0x5ef0ff, spark2: 0xff6ec7, flame: 0xffb84a, flame2: 0xff6a52, smoke: 0x8a9178, dirt: 0x8a6a3a, water: 0x6f9cff, white: 0xf7ffd8, ink: 0x1a1d15, lime: 0xe1ff00, rain: 0x9fb4c8 };
+
+export function getTrack(scene, id) {
+  const tracks = scene.registry.get('tracks');
+  if (!tracks[id]) tracks[id] = new Track(circuitById(id), scene.registry.get('world'));
+  return tracks[id];
+}
+
+export class RaceScene extends Phaser.Scene {
+  constructor() { super('race'); }
+
+  create() {
+    unlockAudio();
+    const world = this.registry.get('world');
+    const circuitId = game.cup ? game.cup.order[game.cup.index] : game.circuit;
+    this.circuit = circuitById(circuitId);
+    this.track = getTrack(this, circuitId);
+    const nH = game.players;
+
+    // 8 corredores: humanos al fondo de la grilla, el resto IA.
+    const human = game.sel.slice(0, nH).map((s, i) => ({ charId: s.charId, build: s.build, human: true, playerIndex: i }));
+    const used = new Set(human.map((h) => h.charId));
+    let ai = CHARACTERS.filter((c) => !used.has(c.id)).map((c) => ({ charId: c.id, build: defaultBuild(c.id), human: false }));
+    if (game.cup && game.cup.index > 0) {
+      const pts = game.cup.points;
+      ai.sort((a, b) => (pts[b.charId] || 0) - (pts[a.charId] || 0));
+    }
+    ai = ai.slice(0, 8 - nH);
+    const racers = [...ai, ...human];
+    const seed = game.test && game.test.seed ? game.test.seed : (Date.now() & 0xffff) + 1;
+    this.sim = new RaceSim({ track: this.track, racers, laps: game.laps, difficulty: DIFFICULTIES[game.difficulty], wear: game.wear, seed });
+    this.humans = this.sim.karts.filter((k) => k.human).sort((a, b) => a.pIdx - b.pIdx);
+
+    this.chunks = new ChunkRenderer(this, world, this.track, 0);
+    this.acc = 0;
+    this.paused = false;
+    this.fx = [];
+    this.fxG = this.add.graphics().setDepth(6);
+    this.time0 = performance.now();
+    this.frameMs = [];
+
+    // Cámaras
+    const cams = [];
+    const main = this.cameras.main;
+    main.setBackgroundColor(0x0b0f03);
+    if (nH === 1) { main.setViewport(0, 0, W, H); cams.push(main); }
+    else {
+      main.setViewport(0, 0, W / 2 - 1, H);
+      cams.push(main, this.cameras.add(W / 2 + 1, 0, W / 2 - 1, H).setBackgroundColor(0x0b0f03));
+    }
+    this.views = cams.map((cam, i) => {
+      const k = this.humans[i];
+      return { cam, k, ang: k.h, zoom: 5, cx: k.x, cy: k.y };
+    });
+
+    // Sprites de corredores
+    this.kartSpr = this.sim.karts.map((k) => {
+      const shadow = this.add.image(k.x, k.y, 'shadow').setDepth(3).setAlpha(0.4);
+      const body = this.add.image(k.x, k.y, vehicleTex(this, k.char.id, k.build)).setDepth(5).setScale(S);
+      const glider = this.add.image(k.x, k.y, 'glider-' + k.build.color).setDepth(7).setScale(S).setVisible(false);
+      const ring = this.add.image(k.x, k.y, 'ring').setDepth(6).setScale(S * 1.2).setVisible(false);
+      const cloud = this.add.image(k.x, k.y, 'cloud').setDepth(8).setScale(S * 1.6).setVisible(false);
+      return { shadow, body, glider, ring, cloud };
+    });
+    // Marcadores de jugador (1/2) sobre su vehículo, girados para cada cámara.
+    this.tags = [];
+    this.humans.forEach((k, i) => {
+      this.views.forEach((v, j) => {
+        const t = this.add.image(0, 0, 'dot').setDepth(9).setScale(1.1, 1.1).setTint(i === 0 ? 0xe1ff00 : 0xff6ec7);
+        this.views.forEach((v2, j2) => { if (j2 !== j) v2.cam.ignore(t); });
+        this.tags.push({ k, v, t });
+      });
+    });
+
+    // Cajas, proyectiles y trampas
+    this.boxSpr = this.sim.boxes.map((b) => this.add.image(b.x, b.y, 'box0').setDepth(2).setScale(S * 1.25));
+    this.objSpr = new Map();
+
+    // Motor por jugador
+    this.engines = this.humans.map((k, i) => new Engine(nH === 1 ? 0 : i === 0 ? -0.6 : 0.6));
+    this.pans = nH === 1 ? [0] : [-0.6, 0.6];
+
+    // Pre-hornea el mapa alrededor de la salida para que la cuenta regresiva no tenga tirones.
+    const p0 = this.humans[0];
+    this.chunks.update(this.views.map((v) => ({ x: v.k.x, y: v.k.y, r: 120 })), 40);
+    void p0;
+
+    this.scene.launch('hud', { race: this });
+    this.scene.bringToTop('hud');
+    playMusic('race');
+    this.events.once('shutdown', () => this.cleanup());
+    window.__turbo.race = this;
+  }
+
+  cleanup() {
+    for (const e of this.engines) e.stop();
+    this.chunks.destroy();
+    stopMusic();
+    if (window.__turbo.race === this) window.__turbo.race = null;
+  }
+
+  controlsFor(i, first) {
+    const inp = inputs[i];
+    if (game.test && game.test.autopilot) return null;
+    return {
+      steer: inp.steer,
+      throttle: inp.throttle,
+      drift: inp.held('drift'),
+      driftPressed: first && inp.pressed('drift'),
+      item: first && inp.pressed('item'),
+    };
+  }
+
+  update(time, deltaMs) {
+    const t0 = performance.now();
+    const dt = Math.min(deltaMs / 1000, 0.1);
+    if (!this.paused) {
+      const speed = game.test && game.test.speed ? game.test.speed : 1;
+      this.acc += dt * speed;
+      let steps = 0;
+      const maxSteps = 10 * speed;
+      while (this.acc >= FIXED_DT && steps < maxSteps) {
+        const ctrls = this.humans.map((k, i) => {
+          const c = this.controlsFor(i, steps === 0);
+          if (c) return c;
+          return k.finished ? NO_INPUT : this.sim.aiControl(k, FIXED_DT, k.prog);
+        });
+        const arr = [];
+        this.humans.forEach((k, i) => { arr[k.pIdx] = ctrls[i]; });
+        this.sim.step(FIXED_DT, arr);
+        this.acc -= FIXED_DT;
+        steps++;
+        if (this.sim.phase === 'done') break;
+      }
+      if (steps >= maxSteps) this.acc = 0;
+      this.handleEvents();
+      if (this.sim.phase === 'done' && !this.ending) this.finish();
+    }
+    this.render(dt);
+    this.frameMs.push(performance.now() - t0);
+    if (this.frameMs.length > 600) this.frameMs.shift();
+  }
+
+  finish() {
+    this.ending = true;
+    this.time.delayedCall(game.test ? 300 : 2200, () => {
+      this.scene.stop('hud');
+      this.scene.start('results', { order: this.sim.finishOrder.map((k) => ({
+        charId: k.char.id, name: k.char.name, human: k.human, pIdx: k.pIdx, time: k.finishTime, best: k.bestLap, estimated: !!k.estimated,
+      })), circuit: this.circuit.id });
+    });
+  }
+
+  panFor(k) {
+    if (!k) return 0;
+    if (k.human) return this.pans[k.pIdx] || 0;
+    return null;
+  }
+
+  near(k, x, y) {
+    if (k && k.human) return true;
+    const px = k ? k.x : x, py = k ? k.y : y;
+    return this.humans.some((h) => Math.hypot(h.x - px, h.y - py) < 70);
+  }
+
+  handleEvents() {
+    const hud = this.scene.get('hud');
+    for (const e of this.sim.events) {
+      const k = e.k;
+      const pan = this.panFor(k) ?? 0;
+      const audible = this.near(k, e.x, e.y);
+      switch (e.type) {
+        case 'count': sfx.count(); break;
+        case 'go': sfx.go(); break;
+        case 'boost': case 'boostPad': if (audible) sfx.boost(pan); if (k) this.burst(k, PCOL.flame, 10, -1); break;
+        case 'miniturbo': if (audible) sfx.miniturbo(pan, e.lvl); this.burst(k, e.lvl > 1 ? PCOL.spark2 : PCOL.spark1, 12, -1); break;
+        case 'box': if (audible) sfx.box(pan); this.burstAt(e.x, e.y, PCOL.spark2, 10); break;
+        case 'itemReady': if (k.human) sfx.itemReady(pan); break;
+        case 'bump': if (audible) sfx.bump(pan, e.impact); this.burst(k, PCOL.white, 6, 1); break;
+        case 'kartBump': if (this.near(k)) sfx.bump(pan, e.impact); break;
+        case 'hit': if (audible) sfx.hit(pan); break;
+        case 'splash': case 'offtrack': if (audible) sfx.splash(pan); this.burst(k, PCOL.water, 18, 0); break;
+        case 'splashSmall': this.burstAt(e.x, e.y, PCOL.water, 8); break;
+        case 'jump': if (audible) sfx.jump(pan); break;
+        case 'glide': if (audible) sfx.glide(pan); break;
+        case 'land': if (audible) sfx.land(pan); this.burst(k, PCOL.smoke, 6, 0); break;
+        case 'use': this.onUse(e, pan, audible); break;
+        case 'shield': if (audible) sfx.shield(pan); break;
+        case 'repair': if (audible) sfx.repair(pan); this.burst(k, PCOL.lime, 14, 0); break;
+        case 'inked': if (k.human) sfx.ink(this.panFor(k)); break;
+        case 'clouded': if (k.human) sfx.rain(this.panFor(k)); break;
+        case 'stolen': if (k.human || (e.by && e.by.human)) sfx.steal(pan); break;
+        case 'coneHit': case 'ricochet': this.burstAt(e.x, e.y, PCOL.flame, 6); break;
+        case 'wrecked': if (audible) sfx.wrecked(pan); this.burst(k, PCOL.smoke, 20, 0); break;
+        case 'lap': if (k.human) (e.final ? sfx.finalLap : sfx.lap)(pan); break;
+        case 'finish': if (k.human) sfx.finish(); break;
+        case 'spin': case 'spun': if (audible) sfx.hit(pan); break;
+        default: break;
+      }
+      if (hud && hud.onEvent) hud.onEvent(e);
+    }
+    this.sim.events.length = 0;
+  }
+
+  onUse(e, pan, audible) {
+    const id = e.id;
+    if (!audible) return;
+    if (id === 'empanada') sfx.shoot(pan);
+    else if (id === 'gaviota') sfx.gull(pan);
+    else if (id === 'aceite' || id === 'conos') sfx.drop(pan);
+    else if (id === 'paraguas') sfx.shield(pan);
+    else if (id === 'sopaipilla' || id === 'sopaipilla3' || id === 'vientosur') sfx.boost(pan);
+    else if (id === 'iman') sfx.steal(pan);
+  }
+
+  // ---------- Partículas simples (rectángulos de 1 px de mundo/3) ----------
+  burst(k, color, n, dir) {
+    if (!k) return;
+    const fx = Math.cos(k.h), fy = Math.sin(k.h);
+    const bx = k.x - fx * k.P.len * 0.5 * (dir < 0 ? 1 : dir > 0 ? -1 : 0);
+    const by = k.y - fy * k.P.len * 0.5 * (dir < 0 ? 1 : dir > 0 ? -1 : 0);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 8;
+      this.addFx(bx, by, Math.cos(a) * s + k.vx * 0.5, Math.sin(a) * s + k.vy * 0.5, color, 0.3 + Math.random() * 0.4);
+    }
+  }
+
+  burstAt(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = 3 + Math.random() * 7;
+      this.addFx(x, y, Math.cos(a) * s, Math.sin(a) * s, color, 0.3 + Math.random() * 0.4);
+    }
+  }
+
+  addFx(x, y, vx, vy, c, life, size = 0.5) {
+    if (this.fx.length > 500) return;
+    this.fx.push({ x, y, vx, vy, c, life, max: life, size });
+  }
+
+  trailFx(k, dt) {
+    const fx = Math.cos(k.h), fy = Math.sin(k.h);
+    const rx = -fy, ry = fx;
+    const bx = k.x - fx * k.P.len * 0.5, by = k.y - fy * k.P.len * 0.5;
+    const speed = Math.hypot(k.vx, k.vy);
+    const r = Math.random;
+    if (k.boostT > 0 || k.superT > 0) {
+      for (let i = 0; i < 2; i++) this.addFx(bx + (r() - 0.5) * k.P.wid * 0.6, by + (r() - 0.5) * k.P.wid * 0.6, -fx * 12 + (r() - 0.5) * 3, -fy * 12 + (r() - 0.5) * 3,
+        k.superT > 0 ? (r() < 0.5 ? PCOL.spark1 : PCOL.white) : (r() < 0.5 ? PCOL.flame : PCOL.flame2), 0.18 + r() * 0.12, 0.6);
+    }
+    if (k.drift.on && !k.air) {
+      const lvl = k.drift.charge > 1.6 ? 2 : k.drift.charge > 0.8 ? 1 : 0;
+      const col = lvl === 2 ? PCOL.spark2 : lvl === 1 ? PCOL.spark1 : PCOL.smoke;
+      for (const side of [-1, 1]) {
+        if (r() < 0.6) this.addFx(bx + rx * side * k.P.wid * 0.5, by + ry * side * k.P.wid * 0.5, (r() - 0.5) * 6 - fx * 3, (r() - 0.5) * 6 - fy * 3, col, 0.2 + r() * 0.15, lvl ? 0.45 : 0.6);
+      }
+    }
+    if (!k.air && speed > 8 && k.offT > 0 && r() < 0.5) this.addFx(bx, by, -fx * 3 + (r() - 0.5) * 4, -fy * 3 + (r() - 0.5) * 4, PCOL.dirt, 0.4, 0.7);
+    if (game.wear && k.hp < 35 && r() < 0.15 + (35 - k.hp) / 100) this.addFx(k.x + fx * k.P.len * 0.3, k.y + fy * k.P.len * 0.3, (r() - 0.5) * 2, (r() - 0.5) * 2, PCOL.smoke, 0.8, 0.9);
+    if (k.cloudT > 0 && r() < 0.8) this.addFx(k.x + (r() - 0.5) * 4, k.y + (r() - 0.5) * 4, 0, 0, PCOL.rain, 0.15, 0.35);
+    void dt;
+  }
+
+  // ---------- Dibujo ----------
+  render(dt) {
+    const sim = this.sim;
+    const t = this.time.now / 1000;
+
+    // Cámaras: el vehículo apunta hacia arriba; zoom según velocidad.
+    for (const v of this.views) {
+      const k = v.k;
+      const speed = Math.hypot(k.vx, k.vy);
+      const sp01 = clamp(speed / 45, 0, 1);
+      const targetZoom = lerp(5.2, 4.1, sp01);
+      v.zoom = lerp(v.zoom, targetZoom, Math.min(1, dt * 2));
+      let target = k.h;
+      if (k.fallT > 0) target = v.ang;
+      if (k.spinT > 0) target = v.ang;
+      v.ang += angDiff(v.ang, target) * Math.min(1, dt * (k.drift.on ? 3.5 : 5));
+      const cam = v.cam;
+      const look = (cam.height / v.zoom) * 0.24;
+      v.cx = k.x + Math.cos(v.ang) * look;
+      v.cy = k.y + Math.sin(v.ang) * look;
+      cam.setZoom(v.zoom);
+      cam.setRotation(-Math.PI / 2 - v.ang);
+      cam.centerOn(v.cx, v.cy);
+    }
+    this.chunks.update(this.views.map((v) => ({ x: v.cx, y: v.cy, r: Math.hypot(v.cam.width, v.cam.height) / 2 / v.zoom + 24 })), this.views.length);
+
+    // Corredores
+    sim.karts.forEach((k, i) => {
+      const s = this.kartSpr[i];
+      let rot = k.h;
+      if (k.drift.on) rot += k.drift.dir * 0.28;
+      let scale = S * (1 + k.z * 0.035);
+      let alpha = 1;
+      if (k.fallT > 0) { scale *= clamp(k.fallT, 0.2, 1); alpha = clamp(k.fallT * 1.5, 0, 1); }
+      if (k.invulnT > 0 && k.spinT <= 0 && Math.floor(t * 16) % 2 === 0) alpha *= 0.45;
+      s.body.setPosition(k.x, k.y).setRotation(rot).setScale(scale).setAlpha(alpha);
+      if (k.hitFlash > 0) s.body.setTintFill(0xffffff); else if (k.superT > 0) s.body.setTint(Math.floor(t * 12) % 2 ? 0x9ff8ff : 0xffffff); else s.body.clearTint();
+      s.shadow.setPosition(k.x + k.z * 0.25, k.y + k.z * 0.25).setRotation(k.h)
+        .setScale((k.P.len * PXM / 16) * S * (1 + 0.15) / (1 + k.z * 0.05), (k.P.wid * PXM / 8) * S * 1.3 / (1 + k.z * 0.05))
+        .setAlpha(k.fallT > 0 ? 0 : 0.35);
+      s.body.setDepth(5 + (k.z > 0.3 ? 2 : 0));
+      s.glider.setVisible(k.glide).setPosition(k.x, k.y).setRotation(k.h).setScale(S * 1.6);
+      s.ring.setVisible(k.shieldT > 0 || k.superT > 0).setPosition(k.x, k.y).setScale(S * (k.P.len / 4.5 + 0.6))
+        .setAlpha(0.6 + Math.sin(t * 10) * 0.3).setTint(k.superT > 0 ? 0x5ef0ff : 0xc9a2ff);
+      const cam0 = this.views[0];
+      s.cloud.setVisible(k.cloudT > 0).setPosition(k.x, k.y).setRotation(-cam0.cam.rotation);
+      this.trailFx(k, dt);
+    });
+    for (const tg of this.tags) {
+      const k = tg.k;
+      const v = tg.v;
+      const d = k.P.len * 0.5 + 1.6;
+      tg.t.setPosition(k.x + Math.cos(v.ang) * d, k.y + Math.sin(v.ang) * d).setVisible(game.players > 1 && k.fallT <= 0);
+    }
+
+    // Cajas
+    const frame = Math.floor(t * 4) % 2;
+    sim.boxes.forEach((b, i) => {
+      const spr = this.boxSpr[i];
+      spr.setVisible(b.t <= 0);
+      if (b.t <= 0) spr.setTexture('box' + frame).setScale(S * (1.2 + Math.sin(t * 5 + i) * 0.08));
+    });
+
+    // Proyectiles y trampas
+    const seen = new Set();
+    const use = (o, tex, depth, sc, rot) => {
+      seen.add(o);
+      let spr = this.objSpr.get(o);
+      if (!spr) { spr = this.add.image(o.x, o.y, tex).setDepth(depth); this.objSpr.set(o, spr); }
+      spr.setPosition(o.x, o.y).setScale(sc).setRotation(rot);
+      return spr;
+    };
+    for (const p of sim.projectiles) {
+      if (p.type === 'empanada') use(p, 'ico-empanada', 6, S * 1.1, t * 8);
+      else use(p, 'ico-gaviota', 8, S * 1.3, Math.atan2(p.vy, p.vx) + Math.PI / 2);
+    }
+    for (const tr of sim.traps) {
+      if (tr.type === 'aceite') use(tr, 'oil', 1.5, S * 1.3, 0);
+      else use(tr, 'cone', 2, S * 1.5, 0);
+    }
+    for (const [o, spr] of this.objSpr) if (!seen.has(o)) { spr.destroy(); this.objSpr.delete(o); }
+
+    // Partículas
+    const g = this.fxG;
+    g.clear();
+    const fx = this.fx;
+    let w = 0;
+    for (let i = 0; i < fx.length; i++) {
+      const p = fx[i];
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.92; p.vy *= 0.92;
+      const s = p.size * (0.5 + 0.5 * p.life / p.max);
+      g.fillStyle(p.c, 1).fillRect(p.x - s / 2, p.y - s / 2, s, s);
+      fx[w++] = p;
+    }
+    fx.length = w;
+
+    // Motores
+    this.humans.forEach((k, i) => {
+      const sp01 = clamp(Math.hypot(k.vx, k.vy) / 45, 0, 1);
+      const c = inputs[i];
+      this.engines[i].set(sp01, Math.max(0, c.throttle), !this.paused && k.fallT <= 0);
+    });
+  }
+
+  setPaused(p) {
+    this.paused = p;
+    if (p) for (const e of this.engines) e.set(0, 0, false);
+  }
+}
+
+export { cssToNum };
