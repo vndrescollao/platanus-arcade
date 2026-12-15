@@ -102,12 +102,16 @@ export class HudScene extends Phaser.Scene {
     else if (e.type === 'count') for (const w of this.views) this.flashBig(w, String(e.n), PAL.white, 0.9);
     if (!v) return;
     if (e.type === 'lap' && e.final) this.say(v, 'VUELTA FINAL', PAL.pink);
+    else if (e.type === 'lap') this.say(v, 'VUELTA ' + e.lap, PAL.white);
+    else if (e.type === 'miniturbo' && e.lvl === 3) this.say(v, 'ULTRA TURBO', 0xc9a2ff, 0.9);
+    else if (e.type === 'trick') this.say(v, 'PIRUETA', PAL.cyan, 0.9);
     else if (e.type === 'finish') this.flashBig(v, e.place + 'º', PAL.lime, 99);
     else if (e.type === 'stall') this.say(v, 'MOTOR AHOGADO', PAL.red);
     else if (e.type === 'boost' && this.race.sim.raceTime < 1.5) this.say(v, 'SALIDA TURBO', PAL.cyan);
     else if (e.type === 'wrecked') this.say(v, 'VEHÍCULO DAÑADO', PAL.red);
     else if (e.type === 'stolen') this.say(v, 'TE ROBARON', PAL.pink);
     else if (e.type === 'repair') this.say(v, 'REPARADO', PAL.lime);
+    else if (e.type === 'pedHit' && e.penalty) this.say(v, '+' + e.penalty + ' S', PAL.pink);
   }
 
   say(v, s, color, dur = 1.6) { setTxt(v.msg, s).setTint(color); v.msgT = dur; }
@@ -163,7 +167,14 @@ export class HudScene extends Phaser.Scene {
     const g = v.g;
     g.clear();
     const n = sim.karts.length;
-    setTxt(v.pos, String(k.rank)).setTint(k.rank === 1 ? PAL.lime : k.rank <= 3 ? PAL.white : PAL.slate);
+    // Cambio de puesto: el número rebota y aparece una flecha.
+    if (v.lastRank !== undefined && v.lastRank !== k.rank && sim.phase !== 'countdown') {
+      v.rankPop = 0.35; v.rankUp = k.rank < v.lastRank;
+    }
+    v.lastRank = k.rank;
+    v.rankPop = Math.max(0, (v.rankPop || 0) - dt);
+    const pop = v.rankPop > 0 ? 1 + Math.sin((v.rankPop / 0.35) * Math.PI) * 0.35 : 1;
+    setTxt(v.pos, String(k.rank)).setTint(v.rankPop > 0 ? (v.rankUp ? PAL.lime : PAL.pink) : k.rank === 1 ? PAL.lime : k.rank <= 3 ? PAL.white : PAL.slate).setScale(4 * pop);
     v.of.setPosition(v.pos.x + v.pos.width + 3, 8 + 20);
     setTxt(v.of, '/' + n);
     const lap = Math.min(sim.laps, Math.max(1, k.lap));

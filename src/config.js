@@ -30,9 +30,9 @@ export const FIXED_DT = 1 / 120;
 
 export const LAPS_OPTIONS = [1, 2, 3, 4, 5];
 export const DIFFICULTIES = [
-  { id: 'baja', name: 'BAJA', speed: 0.86, rubber: 0.10, itemSkill: 0.4 },
-  { id: 'media', name: 'MEDIA', speed: 0.94, rubber: 0.07, itemSkill: 0.7 },
-  { id: 'alta', name: 'ALTA', speed: 1.0, rubber: 0.05, itemSkill: 1.0 },
+  { id: 'baja', name: 'BAJA', speed: 0.86, rubber: 0.12, rubberAhead: 0.14, itemSkill: 0.4 },
+  { id: 'media', name: 'MEDIA', speed: 0.94, rubber: 0.12, rubberAhead: 0.10, itemSkill: 0.7 },
+  { id: 'alta', name: 'ALTA', speed: 1.0, rubber: 0.12, rubberAhead: 0.06, itemSkill: 1.0 },
 ];
 
 export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
