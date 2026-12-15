@@ -33,7 +33,7 @@ check(true, 'título cargó');
 
 // Rejilla de colisión: un cambio de arte no debe mover nada manejable. Si un cambio de pista es intencional,
 // actualiza estos valores (hash FNV-1a de la rejilla de superficie y del corredor de cada circuito).
-const GRID_HASH = { centro: '3137297c', puentes: '893b4e87', cerro: '4c67e45e', pascualas: 'a6f34c83', collao: 'f3d09153', sanpedro: '97f79d3a', puerto: '3dcf723f', cerros: '6252f835', almendral: '435bf24b', playa: '2b78e3c4', pueblo: 'e785fd85', selva: '77927961' };
+const GRID_HASH = { centro: '3137297c', puentes: '893b4e87', cerro: '4c67e45e', pascualas: 'a6f34c83', collao: 'f3d09153', sanpedro: '97f79d3a', puerto: '3dcf723f', cerros: '6252f835', almendral: '435bf24b', playa: '2b78e3c4', pueblo: 'e785fd85', selva: '77927961', shibuya: 'f83c88f3', asakusa: '5bc963fe', odaiba: '974a0be3' };
 const hashes = await p.evaluate(async () => {
   try {
     const { worldFor } = await import('/src/world/worlds.js');
@@ -134,6 +134,9 @@ await race({ players: 1, circuit: 'almendral', laps: 1, speed: 6, shots: true, f
 await race({ players: 1, circuit: 'playa', laps: 1, speed: 6, shots: true, fpsCheck: true });
 await race({ players: 2, circuit: 'pueblo', laps: 1, speed: 6, shots: true, fpsCheck: true });
 await race({ players: 1, circuit: 'selva', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 1, circuit: 'shibuya', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 2, circuit: 'asakusa', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 1, circuit: 'odaiba', laps: 1, speed: 6, shots: true, fpsCheck: true });
 
 // --- Copa completa: tabla tras cada carrera y podio final ---
 {

@@ -12,6 +12,7 @@ export const SP = {
   pa0: '#32561a', pa1: '#5a8c24', pa2: '#8cc036', pa3: '#c4e66c', trunk: '#7a5634', // palmera
   ja0: '#3e2a66', ja1: '#6a4aa8', ja2: '#9a78d8', ja3: '#c8aaf4', // jacarandá
   ro0: '#3a1c2c', ro1: '#a33c5c', ro2: '#e0688a', ro3: '#ffa8c0', // ciruelo en flor
+  sk0: '#b8507a', sk1: '#f08cb0', sk2: '#ffb8cf', sk3: '#ffe2ec', // cerezo en flor
   // flores
   fPink: '#ff8ac8', fYel: '#ffd84a', fWhite: '#f6f1e0', fRed: '#e8524a', fLila: '#b48cf0', soil: '#4a3424',
   // autos
@@ -92,6 +93,7 @@ export function treeSprite(kind, Rm, pxm, variant = 0) {
       case 'euca': return canopy(R, [SP.eu0, SP.eu1, SP.eu2, SP.eu3], seed, { lumps: 9, spread: 0.8, noise: 0.6 });
       case 'jaca': return canopy(R, [SP.ja0, SP.ja1, SP.ja2, SP.ja3], seed, { noise: 0.5 });
       case 'rose': return canopy(R, [SP.ro0, SP.ro1, SP.ro2, SP.ro3], seed, { noise: 0.5 });
+      case 'sakura': return canopy(R, [SP.sk0, SP.sk1, SP.sk2, SP.sk3], seed, { lumps: 6 + (variant % 2) * 2, noise: 0.55, blossom: ['#ffffff', '#ff8ab4'] });
       case 'bush': return canopy(R, [SP.pl0, SP.pl1, SP.pl2, SP.pl3], seed, { lumps: 3, noise: 0.5, blossom: variant % 2 ? [SP.fPink, SP.fWhite] : null });
       default: return canopy(R, [SP.pl0, SP.pl1, SP.pl2, SP.pl3], seed);
     }
