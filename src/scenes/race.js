@@ -230,7 +230,7 @@ export class RaceScene extends Phaser.Scene {
         case 'coneHit': this.burstAt(e.x, e.y, PCOL.flame, 6); break;
         case 'ricochet': if (this.near(null, e.x, e.y)) sfx.item('empanada', 'bounce', 0); this.burstAt(e.x, e.y, PCOL.flame, 6); break;
         case 'smash': if (this.near(null, e.x, e.y)) sfx.smash(0, e.kind); break;
-        case 'carHit': if (audible) sfx.carHit(pan, e.impact); break;
+        case 'carHit': if (audible) sfx.carHit(pan, e.impact, e.kind); break;
         case 'honk': if (this.near(null, e.x, e.y)) sfx.honk(0); break;
         case 'pedHit': if (audible) sfx.pedHit(pan); break;
         case 'pedDodge': if (this.near(null, e.x, e.y)) sfx.pedDodge(0); break;

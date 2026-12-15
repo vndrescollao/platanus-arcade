@@ -298,11 +298,11 @@ Object.assign(RECIPES, {
 // ---------- Ciudad: objetos rotos, tránsito, peatones, atajos ----------
 Object.assign(RECIPES, {
   smash(o, kind = 'caja') {
-    if (kind === 'tambor' || kind === 'tambores' || kind === 'barrel') {
+    if (kind === 'barrels' || kind === 'barrel' || kind === 'tambor') {
       blip(o.c, o.d, o.t, { f: 180, f2: 90, type: 'sine', dur: 0.3, vol: 0.35 });
       [233, 377, 541].forEach((f) => blip(o.c, o.d, o.t, { f, f2: f * 0.97, type: 'triangle', dur: 0.5, vol: 0.06, send: o.rev, sendAmt: 0.7 }));
-    } else if (kind === 'conos' || kind === 'cono') RECIPES.coneHit(o);
-    else if (kind === 'fardo') {
+    } else if (kind === 'cones' || kind === 'conos') RECIPES.coneHit(o);
+    else if (kind === 'hay' || kind === 'fardo') {
       noise(o.c, o.d, o.t, { dur: 0.35, vol: 0.3, type: 'bandpass', f: 2500, f2: 900, q: 0.8 });
       blip(o.c, o.d, o.t, { f: 110, f2: 60, type: 'sine', dur: 0.15, vol: 0.25 });
     } else {
@@ -315,7 +315,11 @@ Object.assign(RECIPES, {
   honk(o) {
     [[415, 0], [523, 0]].forEach(([f]) => voice(o.c, o.d, o.t, 12 * Math.log2(f / 440) + 69, 0.32, { wave: 'square', voices: [0, 8], cut: 1600, q: 1, a: 0.01, s: 0.9, r: 0.05, vol: 0.05 }, null));
   },
-  carHit(o, imp = 5) { RECIPES.bump(o, imp + 2); RECIPES.honk({ ...o, t: o.t + 0.12 }); },
+  carHit(o, imp = 5, kind = 'car') {
+    RECIPES.bump(o, imp + (kind === 'bus' ? 5 : 2));
+    if (kind === 'bus') blip(o.c, o.d, o.t, { f: 70, f2: 35, type: 'sine', dur: 0.4, vol: 0.4 });
+    RECIPES.honk({ ...o, t: o.t + 0.12 });
+  },
   // Peatones: caricaturesco, sin violencia sonora.
   pedHit(o) {
     blip(o.c, o.d, o.t, { f: 140, f2: 70, type: 'sine', dur: 0.12, vol: 0.3 });
