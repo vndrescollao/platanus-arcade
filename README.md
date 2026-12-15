@@ -78,12 +78,21 @@ En carrera, Círculo usa el comodín; en los menús, vuelve atrás. Por defecto,
 ## Cómo se juega
 
 - **Garaje:** cada jugador elige personaje y vehículo (Kart, TataMóvil, Sedán, Hatchback, Micro, Moto, Pickup) y lo arma con motor, ruedas, alerón, parapente, color y diseño. Las barras muestran velocidad, aceleración, manejo, peso, todoterreno y resistencia.
-- **Circuitos:** Centro, Biobío y Cerro Caracol, cada uno con atajos. Modo carrera o copa, dificultad baja/media/alta, desgaste sí/no y número de vueltas.
+- **Circuitos:** en Concepción, Centro, Biobío y Cerro Caracol; en Valparaíso, Puerto (Muelle Prat, Plaza Sotomayor y el terminal de contenedores) y Cerros (Cerro Concepción, Paseo Gervasoni y Cerro Alegre). Cada uno tiene atajos. Modo carrera o copa, dificultad baja/media/alta, desgaste sí/no y número de vueltas.
 - **Copa:** se arma sola con los circuitos que existan (con 3 o 4 hay una sola copa; con más, copas de 3 y una COPA TOTAL). Puntos por puesto 15-12-10-8-6-4-2-1. Tras cada carrera hay una tabla con los puntos de cada circuito, el total y quién subió o bajó; al final, podio. Empates: más victorias, luego mejor puesto en la última carrera.
 - **Desgaste:** con desgaste activado, los choques bajan la vida del vehículo y su velocidad máxima. El comodín REPARAR la recupera.
 - **Salida turbo:** acelera justo cuando aparece ¡YA!. Si aceleras demasiado pronto, el motor se ahoga.
 - **Comodines (cajas en la pista):** TURBO, TURBO X3, SÚPER TURBO (invencible), ESCUDO, PROYECTIL, BUSCADOR, ACEITE, CONOS, TINTA (ciega a los de adelante), LLUVIA, REPARAR e IMÁN (roba el comodín del de adelante).
 - **Rampas:** al saltar se abre el parapente. Se puede planear y girar en el aire.
+
+## Sonido y música
+
+Todo el audio es original y se sintetiza en vivo con Web Audio (no hay archivos de sonido), así que pesa casi nada y suena igual en el navegador y en la app de escritorio.
+
+- **Música**: PLAZA (menú, city pop), DIAGONAL (synthwave), PUENTES (eurobeat), CERRO (chiptune rock), COSTANERA (house arcade) y PODIO (resultados). Cada circuito tiene su tema, que parte con la largada; en la vuelta final la canción acelera y salta al coro.
+- **Efectos**: motor distinto por vehículo y motor (con cambios de marcha, V8, turbo y eléctrico), derrape, ripio, choques, saltos y un sonido propio para usar y recibir cada uno de los 12 comodines.
+- **Ajustes**: en el título, **SONIDO** abre volumen general, música y efectos (0 a 10, se guardan), y un selector para escuchar cada tema.
+- Código: `src/audio/` (`core.js` mezcla y ajustes, `synth.js` sintetizadores, `sfx.js` efectos, `engine.js` motores, `songs.js` partituras, `music.js` secuenciador).
 
 ## Pruebas
 
@@ -93,14 +102,15 @@ Con el servidor de desarrollo corriendo (`npm run dev`):
 npm run test:e2e
 ```
 
-La prueba usa Playwright con Chromium. Recorre los menús con teclado y con un mando PS simulado, corre carreras completas en los 3 circuitos (1 y 2 jugadores) con piloto automático, prueba la pausa, revisa los resultados, mide FPS y falla si hay errores en la consola. Las capturas quedan en `e2e-shots/`.
+La prueba usa Playwright con Chromium. Recorre los menús con teclado y con un mando PS simulado, corre carreras completas en los circuitos de Concepción y Valparaíso (1 y 2 jugadores) con piloto automático, prueba la pausa, revisa los resultados, mide FPS y falla si hay errores en la consola. Las capturas quedan en `e2e-shots/`.
 
 ## Estructura
 
 - `src/main.js`: configuración de Phaser y escenas.
 - `src/scenes/`: carga, título, garaje, selección de circuito, carrera, HUD (con minimapa y pausa) y resultados.
 - `src/race/sim.js`: simulación de la carrera con paso fijo y semilla (física, IA, comodines y vueltas). No depende de Phaser, como base para el modo online.
-- `src/world/`: mapa de Concepción (`map.js`), pistas y superficies (`track.js`) y dibujo del mapa por trozos (`render.js`).
+- `src/world/`: registro de mundos (`worlds.js`, cada circuito dice en qué mundo corre), mapa de Concepción (`map.js`) y de Valparaíso (`valpo.js` y su arte en `valpoart.js`), pistas y superficies (`track.js`), dibujo del mapa por trozos (`render.js`, y `worldrender.js` para los mundos nuevos) y vida decorativa animada (`life.js`: gaviotas, botes, tren, ascensor, destellos del agua).
+- `src/gfx/lifesprites.js`: autos, micros y peatones (los mueve la simulación con los datos `life` de cada mundo).
 - `src/gfx/`: herramientas de pixel art, fuente propia, retratos, vehículos e íconos.
 - `src/data/`: personajes, vehículos y piezas, comodines y circuitos.
 - `src/input.js`: teclado y mandos (Gamepad API, mapeo estándar).

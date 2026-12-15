@@ -101,8 +101,8 @@ export class Track {
     }
     this.rx = Math.max(0, Math.floor(x0 - MARGIN));
     this.ry = Math.max(0, Math.floor(y0 - MARGIN));
-    this.rw = Math.min(WORLD.w, Math.ceil(x1 + MARGIN)) - this.rx;
-    this.rh = Math.min(WORLD.h, Math.ceil(y1 + MARGIN)) - this.ry;
+    this.rw = Math.min(world.w || WORLD.w, Math.ceil(x1 + MARGIN)) - this.rx;
+    this.rh = Math.min(world.h || WORLD.h, Math.ceil(y1 + MARGIN)) - this.ry;
 
     // Elementos especiales
     this.specials = [];

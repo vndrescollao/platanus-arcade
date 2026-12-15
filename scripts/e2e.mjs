@@ -33,16 +33,15 @@ check(true, 'título cargó');
 
 // Rejilla de colisión: un cambio de arte no debe mover nada manejable. Si un cambio de pista es intencional,
 // actualiza estos valores (hash FNV-1a de la rejilla de superficie y del corredor de cada circuito).
-const GRID_HASH = { centro: '3137297c', puentes: '893b4e87', cerro: '4c67e45e', pascualas: 'c0df743f', collao: 'fc148454', sanpedro: '3ae424dc' };
+const GRID_HASH = { centro: '3137297c', puentes: '893b4e87', cerro: '4c67e45e', pascualas: 'c0df743f', collao: 'fc148454', sanpedro: '3ae424dc', puerto: '3dcf723f', cerros: '6252f835' };
 const hashes = await p.evaluate(async () => {
   try {
-    const { buildWorld } = await import('/src/world/map.js');
+    const { worldFor } = await import('/src/world/worlds.js');
     const { Track } = await import('/src/world/track.js');
     const { CIRCUITS } = await import('/src/data/circuits.js');
-    const w = buildWorld();
     const out = {};
     for (const c of CIRCUITS) {
-      const t = new Track(c, w);
+      const t = new Track(c, worldFor(c));
       let h = 2166136261;
       for (const a of [t.grid, t.inCorr]) for (let i = 0; i < a.length; i++) { h ^= a[i]; h = Math.imul(h, 16777619); }
       out[c.id] = (h >>> 0).toString(16);
@@ -129,6 +128,8 @@ await race({ players: 1, circuit: 'cerro', laps: 1, speed: 6, shots: true });
 await race({ players: 1, circuit: 'pascualas', laps: 1, speed: 6, shots: true, fpsCheck: true });
 await race({ players: 2, circuit: 'collao', laps: 1, speed: 6, shots: true, fpsCheck: true });
 await race({ players: 1, circuit: 'sanpedro', laps: 1, speed: 6, shots: true });
+await race({ players: 1, circuit: 'puerto', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 2, circuit: 'cerros', laps: 1, speed: 6, shots: true, fpsCheck: true });
 
 // --- Copa completa: tabla tras cada carrera y podio final ---
 {

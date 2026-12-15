@@ -1,16 +1,16 @@
 // Pantalla de título: 1 o 2 jugadores y sonido.
 import Phaser from 'phaser';
 import { W, H, PAL } from '../config.js';
-import { game, saveGame } from '../state.js';
+import { game } from '../state.js';
 import { inputs, connectedPads, resetPads } from '../input.js';
 import { drawOverview } from '../world/render.js';
 import { txt, setTxt } from '../ui.js';
-import { sfx, playMusic, unlockAudio, setMuted } from '../audio.js';
+import { sfx, playMusic, unlockAudio, audioCtx } from '../audio.js';
 
 export class TitleScene extends Phaser.Scene {
   constructor() { super('title'); }
 
-  create() {
+  create(data) {
     game.cup = null;
     resetPads();
     if (!this.textures.exists('overview')) this.textures.addCanvas('overview', drawOverview(this.registry.get('world'), 0.25));
@@ -32,8 +32,10 @@ export class TitleScene extends Phaser.Scene {
 
     this.opts = ['1 JUGADOR', '2 JUGADORES', 'SONIDO'];
     this.items = this.opts.map((s, i) => txt(this, W / 2, 238 + i * 22, s, PAL.white, 2, 0.5, 0.5));
-    this.sel = game.players === 2 ? 1 : 0;
+    this.sel = data && data.sel != null ? data.sel : game.players === 2 ? 1 : 0;
     this.pads = txt(this, W / 2, H - 14, '', PAL.dimCss ? 0x6b7350 : PAL.slate, 1, 0.5, 0.5);
+    // En el navegador, un botón del mando no cuenta como gesto: el audio espera una tecla o un clic.
+    this.audioHint = txt(this, W / 2, 14, '', PAL.pink, 1, 0.5, 0.5);
     this.t = 0;
     playMusic('menu');
     window.__turbo.scene = 'title';
@@ -48,11 +50,12 @@ export class TitleScene extends Phaser.Scene {
     if (inputs.some((p) => p.nav('down', now))) mv = 1;
     if (inputs.some((p) => p.nav('up', now))) mv = -1;
     if (mv) { this.sel = (this.sel + mv + this.opts.length) % this.opts.length; sfx.nav(); unlockAudio(); }
-    const lr = inputs.some((p) => p.nav('left', now) || p.nav('right', now));
-    const ok = inputs.some((p) => p.pressed('confirm') || p.pressed('start'));
-    if ((ok || lr) && this.sel === 2) {
+        const ok = inputs.some((p) => p.pressed('confirm') || p.pressed('start'));
+    if (ok && this.sel === 2) {
       unlockAudio();
-      game.muted = !game.muted; setMuted(game.muted); saveGame(); sfx.ok();
+      sfx.ok();
+      this.scene.start('sound');
+      return;
     } else if (ok) {
       unlockAudio();
       sfx.ok();
@@ -61,10 +64,12 @@ export class TitleScene extends Phaser.Scene {
       return;
     }
     this.items.forEach((it, i) => {
-      const label = i === 2 ? 'SONIDO ' + (game.muted ? 'NO' : 'SÍ') : this.opts[i];
+      const label = this.opts[i];
       setTxt(it, (i === this.sel ? '▶ ' : '') + label).setTint(i === this.sel ? PAL.lime : PAL.slate);
     });
     const pads = connectedPads().length;
     setTxt(this.pads, pads ? 'MANDOS ' + pads : '');
+    const c = audioCtx();
+    setTxt(this.audioHint, c && c.state !== 'running' && !game.muted && !/Electron/.test(navigator.userAgent) ? 'PULSA UNA TECLA PARA ACTIVAR EL SONIDO' : '');
   }
 }

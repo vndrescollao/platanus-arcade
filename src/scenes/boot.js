@@ -7,7 +7,7 @@ import { ITEM_IDS } from '../data/items.js';
 import { PARTS } from '../data/vehicles.js';
 import { iconPX, boxPX, gliderPX, conePX, oilPX, cloudPX, dronePX, vehiclePX } from '../gfx/art.js';
 import { portrait48 } from '../gfx/portraits.js';
-import { buildWorld } from '../world/map.js';
+import { getWorld } from '../world/worlds.js';
 
 export function addPX(scene, key, px) {
   if (scene.textures.exists(key)) scene.textures.remove(key);
@@ -66,7 +66,7 @@ export class BootScene extends Phaser.Scene {
     const dot = document.createElement('canvas'); dot.width = dot.height = 1;
     const dctx = dot.getContext('2d'); dctx.fillStyle = '#fff'; dctx.fillRect(0, 0, 1, 1);
     this.textures.addCanvas('dot', dot);
-    this.registry.set('world', buildWorld());
+    this.registry.set('world', getWorld('conce'));
     this.registry.set('tracks', {});
     window.__turbo.bootMs = performance.now() - t0;
     void PXM;
