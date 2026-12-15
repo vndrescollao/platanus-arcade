@@ -644,6 +644,24 @@ export function prewarmStep(budgetMs = 3) {
 }
 
 // Gestor de trozos para Phaser.
+const NB4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+// Colores de bordes de pista
+const BR = {
+  red: [226, 58, 46], redD: [150, 32, 28], redHi: [255, 110, 90], white: [246, 242, 230], whiteD: [176, 172, 160],
+  jersey: [226, 222, 208], jerseyHi: [250, 248, 238], jerseyD: [128, 124, 112],
+  curb: [236, 228, 204], curbD: [168, 156, 130], yel: [255, 204, 40], yelD: [170, 130, 20], ink: [34, 32, 30],
+  rub: [30, 30, 34], rubHi: [78, 78, 88], blue: [50, 110, 220],
+};
+// Neumático visto desde arriba (12×12): 0 hueco/sombra, 1 caucho, 2 brillo, 3 franja pintada
+const TIRE = (() => {
+  const t = new Uint8Array(144);
+  for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
+    const r = Math.hypot(x - 5.5, y - 5.5);
+    t[y * 12 + x] = r > 6 ? 0 : r > 4.8 ? 1 : r > 3.6 ? (x + y < 9 ? 2 : 3) : r > 2.2 ? 1 : 0;
+  }
+  return t;
+})();
+const NB12 = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const LOW = new Set(['walk', 'lagoon', 'sandbar', 'lawn', 'ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'dirt']);
 
@@ -842,6 +860,9 @@ export class ChunkRenderer {
     for (const f of labels) drawLabel(ctx, f);
     this.drawStartLine(ctx, x0, y0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawShortcutMarks(ctx, x0, y0);
+    ctx.setTransform(...toWorld);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     slot.tex.refresh();
     slot.img.setPosition(x0, y0).setVisible(true);
     slot.used = this.tick;
@@ -950,36 +971,97 @@ export class ChunkRenderer {
     const t = this.track;
     const d = img.data, n = this.size;
     const gx0 = cx * CHUNK - t.rx, gy0 = cy * CHUNK - t.ry;
+    const G = t.grid, I = t.inCorr, RW = t.rw, RH = t.rh;
+    const inb = (x, y) => x >= 0 && y >= 0 && x < RW && y < RH;
+    const drivable = (v) => v !== S.OUT && v !== S.SOLID && v !== S.WATER;
+    // Superficie manejable vecina dentro del corredor (para elegir el tipo de borde), o -1.
+    const innerNb = (x, y) => {
+      for (const [dx, dy] of NB12) { const xx = x + dx, yy = y + dy; if (inb(xx, yy)) { const j = yy * RW + xx; if (I[j] && drivable(G[j])) return G[j]; } }
+      return -1;
+    };
+    const isOut = (x, y) => !inb(x, y) || G[y * RW + x] === S.OUT;
     for (let my = ma; my < mb; my++) {
       for (let mx = 0; mx < CHUNK; mx++) {
         const gx = gx0 + mx, gy = gy0 + my;
-        let mode = 0; // 0 nada, 1 oscurecer, 2 valla
-        if (gx < 0 || gy < 0 || gx >= t.rw || gy >= t.rh) mode = 1;
+        // 0 nada · 1 oscurecer · 2 solera (borde interior) · 3 barrera (borde exterior)
+        let mode = 0, kind = 0;
+        if (!inb(gx, gy)) mode = 1;
         else {
-          const gi = gy * t.rw + gx;
-          if (!t.inCorr[gi]) mode = 1;
-          else {
-            const s = t.grid[gi];
-            if (s === S.WATER) mode = 1; // el agua se ve igual dentro y fuera del circuito
-            else if (s !== S.OUT && s !== S.SOLID && s !== S.WATER) {
-              const nb = (xx, yy) => (xx < 0 || yy < 0 || xx >= t.rw || yy >= t.rh) ? true : t.grid[yy * t.rw + xx] === S.OUT;
-              if (nb(gx + 1, gy) || nb(gx - 1, gy) || nb(gx, gy + 1) || nb(gx, gy - 1)) mode = 2;
+          const gi = gy * RW + gx;
+          const v = G[gi];
+          if (!I[gi]) {
+            mode = 1;
+            if (v === S.OUT) {
+              const s2 = innerNb(gx, gy);
+              if (s2 >= 0) { mode = 3; kind = s2 === S.ROAD || s2 === S.BOOST || s2 === S.RAMP || s2 === S.MEGARAMP ? 0 : s2 === S.PAVE ? 1 : 2; }
             }
+          } else if (v === S.WATER) mode = 1; // el agua se ve igual dentro y fuera del circuito
+          else if (drivable(v) && (isOut(gx + 1, gy) || isOut(gx - 1, gy) || isOut(gx, gy + 1) || isOut(gx, gy - 1))) {
+            mode = 2; kind = v === S.ROAD || v === S.BOOST ? 0 : 1;
           }
         }
         if (!mode) continue;
+        const par = ((gx + gy) >> 1) & 1;
         for (let py = 0; py < PXM; py++) {
           for (let px = 0; px < PXM; px++) {
             const X = mx * PXM + px, Y = my * PXM + py;
             const i = (Y * n + X) * 4;
+            let c = null;
             if (mode === 1) {
               d[i] = (d[i] * 0.88) | 0; d[i + 1] = (d[i + 1] * 0.89) | 0; d[i + 2] = (d[i + 2] * 0.9 + 6) | 0;
-            } else {
-              const band = Math.floor((gx + gy) / 2) % 2 === 0;
-              const edge = px === 0 || py === 0 || px === PXM - 1 || py === PXM - 1;
-              const c = edge ? [11, 15, 3] : band ? [225, 255, 0] : [255, 110, 199];
-              d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+              continue;
             }
+            if (mode === 2) {
+              // Solera pintada: rojo y blanco en la calle, crema con borde en veredas y tierra.
+              if (kind === 0) c = par ? BR.red : BR.white;
+              else c = (px + py) % 6 < 3 ? BR.curb : BR.curbD;
+              if (py === PXM - 1 || px === PXM - 1) c = kind === 0 ? (par ? BR.redD : BR.whiteD) : BR.curbD;
+            } else if (kind === 0) {
+              // Barrera de hormigón tipo New Jersey con franjas rojas.
+              c = par ? BR.jersey : BR.red;
+              if (py === 0 || px === 0) c = par ? BR.jerseyHi : BR.redHi;
+              if (py === PXM - 1 || px === PXM - 1) c = BR.jerseyD;
+            } else if (kind === 1) {
+              // Valla peatonal amarilla y negra.
+              c = ((X + Y) % 6) < 3 ? BR.yel : BR.ink;
+              if (py === PXM - 1 || px === PXM - 1) c = BR.yelD;
+            } else {
+              // Muro de neumáticos: un neumático de 2 m, con franja pintada alternada.
+              const v = TIRE[((gy & 1) * PXM + py) * 12 + (gx & 1) * PXM + px];
+              if (!v) { d[i] = (d[i] * 0.55) | 0; d[i + 1] = (d[i + 1] * 0.57) | 0; d[i + 2] = (d[i + 2] * 0.62) | 0; continue; }
+              const tk = ((gx >> 1) * 5 + (gy >> 1) * 3) % 3;
+              c = v === 1 ? BR.rub : v === 2 ? BR.rubHi : tk === 0 ? BR.red : tk === 1 ? BR.white : BR.blue;
+            }
+            d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+          }
+        }
+      }
+    }
+  }
+
+  // Entrada de cada atajo: chevrones pintados en el suelo (lima con borde oscuro), píxel a píxel.
+  drawShortcutMarks(ctx, x0, y0) {
+    for (const sc of this.track.shortcuts) {
+      const p = sc.p;
+      for (const dist of [3, 8, 13]) {
+        const k = Math.min(p.length - 2, Math.round(dist / 2));
+        const [ax, ay] = p[k], [bx, by] = p[k + 1];
+        if (ax < x0 - 12 || ax > x0 + CHUNK + 12 || ay < y0 - 12 || ay > y0 + CHUNK + 12) continue;
+        const a = Math.atan2(by - ay, bx - ax), ca = Math.cos(a), sa = Math.sin(a);
+        const hw = Math.min(5, sc.width / 2 - 1.5);
+        const R = Math.ceil((hw + 3) * PXM);
+        const cx = (ax - x0) * PXM, cy = (ay - y0) * PXM;
+        for (let py = Math.floor(cy - R); py <= cy + R; py++) {
+          for (let px = Math.floor(cx - R); px <= cx + R; px++) {
+            if (px < 0 || py < 0 || px >= this.size || py >= this.size) continue;
+            const wx = (px + 0.5 - cx) / PXM, wy = (py + 0.5 - cy) / PXM;
+            const u = wx * ca + wy * sa, v = -wx * sa + wy * ca;
+            if (Math.abs(v) > hw + 0.35) continue;
+            const f = u + Math.abs(v) * 0.75; // chevron que apunta hacia adelante
+            if (f < -0.35 || f > 1.75) continue;
+            const inner = f > 0 && f < 1.4 && Math.abs(v) < hw;
+            ctx.fillStyle = inner ? (dist === 8 ? MC.pink : MC.lime) : MC.black;
+            ctx.fillRect(px, py, 1, 1);
           }
         }
       }

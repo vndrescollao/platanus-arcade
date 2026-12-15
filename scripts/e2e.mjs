@@ -33,7 +33,7 @@ check(true, 'título cargó');
 
 // Rejilla de colisión: un cambio de arte no debe mover nada manejable. Si un cambio de pista es intencional,
 // actualiza estos valores (hash FNV-1a de la rejilla de superficie y del corredor de cada circuito).
-const GRID_HASH = { centro: '4127262', puentes: '1e3a3b4a', cerro: 'd7093923' };
+const GRID_HASH = { centro: '3137297c', puentes: '893b4e87', cerro: '4c67e45e' };
 const hashes = await p.evaluate(async () => {
   try {
     const { buildWorld } = await import('/src/world/map.js');

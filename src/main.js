@@ -12,6 +12,7 @@ import { SelectScene } from './scenes/select.js';
 import { RaceScene } from './scenes/race.js';
 import { HudScene } from './scenes/hud.js';
 import { ResultsScene } from './scenes/results.js';
+import { SoundScene } from './scenes/sound.js';
 import { prewarmStep } from './world/render.js';
 
 async function start() {
@@ -32,7 +33,7 @@ async function start() {
     input: { keyboard: false, mouse: false, touch: false, gamepad: false },
     audio: { noAudio: true },
     banner: false,
-    scene: [BootScene, TitleScene, GarageScene, SelectScene, RaceScene, HudScene, ResultsScene],
+    scene: [BootScene, TitleScene, GarageScene, SelectScene, RaceScene, HudScene, ResultsScene, SoundScene],
   });
   g.events.on('prestep', pollAll);
   // Sprites del mapa: se preparan de a poco mientras se navegan los menús.

@@ -85,6 +85,15 @@ En carrera, Círculo usa el comodín; en los menús, vuelve atrás. Por defecto,
 - **Comodines (cajas en la pista):** TURBO, TURBO X3, SÚPER TURBO (invencible), ESCUDO, PROYECTIL, BUSCADOR, ACEITE, CONOS, TINTA (ciega a los de adelante), LLUVIA, REPARAR e IMÁN (roba el comodín del de adelante).
 - **Rampas:** al saltar se abre el parapente. Se puede planear y girar en el aire.
 
+## Sonido y música
+
+Todo el audio es original y se sintetiza en vivo con Web Audio (no hay archivos de sonido), así que pesa casi nada y suena igual en el navegador y en la app de escritorio.
+
+- **Música**: PLAZA (menú, city pop), DIAGONAL (synthwave), PUENTES (eurobeat), CERRO (chiptune rock), COSTANERA (house arcade) y PODIO (resultados). Cada circuito tiene su tema, que parte con la largada; en la vuelta final la canción acelera y salta al coro.
+- **Efectos**: motor distinto por vehículo y motor (con cambios de marcha, V8, turbo y eléctrico), derrape, ripio, choques, saltos y un sonido propio para usar y recibir cada uno de los 12 comodines.
+- **Ajustes**: en el título, **SONIDO** abre volumen general, música y efectos (0 a 10, se guardan), y un selector para escuchar cada tema.
+- Código: `src/audio/` (`core.js` mezcla y ajustes, `synth.js` sintetizadores, `sfx.js` efectos, `engine.js` motores, `songs.js` partituras, `music.js` secuenciador).
+
 ## Pruebas
 
 Con el servidor de desarrollo corriendo (`npm run dev`):
