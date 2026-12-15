@@ -198,3 +198,63 @@ export function stallSprite(c) {
     });
   });
 }
+
+// ---------- Playa (isla) ----------
+// Quitasol redondo a gajos de colores, visto desde arriba, con su sombra corta.
+export function umbrellaSprite(c) {
+  return memo('umb' + c, () => {
+    const pairs = [[VC.red, VC.white], [VC.yellow, VC.orange], [VC.teal, VC.white], [VC.pink, VC.white], [VC.blue, VC.yellow], [VC.green, VC.yellow]];
+    const [a, b] = pairs[c % pairs.length];
+    const R = 13, S = 2 * R + 3;
+    return make(S, S, (set) => {
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const dx = x - R - 1, dy = y - R - 1, d = Math.hypot(dx, dy);
+        if (d > R + 0.4) continue;
+        const seg = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 8) % 2;
+        let col = seg ? a : b;
+        if (d > R - 1) col = shade(col);
+        else if (dx + dy < -R * 0.6) col = tint(col, 0.35);
+        set(x, y, col);
+      }
+      set(R + 1, R + 1, VC.ink); set(R, R, VC.white);
+    });
+  });
+}
+// Reposera con toalla de color.
+export function chairSprite(c) {
+  return memo('chair' + c, () => {
+    const col = [VC.pink, VC.teal, VC.yellow, VC.orange, VC.lilac, VC.blue][c % 6];
+    return make(9, 16, (set) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 9; x++) {
+        const edge = x === 0 || x === 8 || y === 0 || y === 15;
+        set(x, y, edge ? VC.woodD : y < 5 ? tint(col, 0.25) : (y % 3 === 0 ? shade(col) : col));
+      }
+      for (let x = 2; x < 7; x++) set(x, 2, VC.white);
+    });
+  });
+}
+// Tabla de surf clavada en la arena.
+export function surfSprite(c) {
+  return memo('surf' + c, () => {
+    const col = [VC.yellow, VC.pink, VC.teal, VC.orange, VC.blue, VC.green][c % 6];
+    return make(7, 20, (set) => {
+      for (let y = 0; y < 20; y++) {
+        const hw = Math.round(3 * Math.sin(((y + 0.5) / 20) * Math.PI));
+        for (let x = 3 - hw; x <= 3 + hw; x++) set(x, y, x === 3 ? VC.white : x === 3 - hw ? tint(col, 0.4) : x === 3 + hw ? shade(col) : col);
+      }
+    });
+  });
+}
+// Roca redondeada (costa y selva).
+export function rockSprite(s) {
+  return memo('rock' + s, () => {
+    const r = rng(s * 13 + 7), R = 4 + (s % 4) * 1.5, S = Math.ceil(R * 2 + 3);
+    return make(S, S, (set) => {
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const dx = x - S / 2, dy = (y - S / 2) * 1.15, d = Math.hypot(dx, dy) / R + (r() - 0.5) * 0.08;
+        if (d > 1) continue;
+        set(x, y, d > 0.85 ? '#6a6070' : dx + dy < -R * 0.4 ? '#c8bcc0' : '#9a8e98');
+      }
+    });
+  });
+}
