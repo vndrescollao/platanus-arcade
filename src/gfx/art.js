@@ -2,6 +2,7 @@
 // Escala del mundo: 6 px por metro. Retratos de 32x32, íconos de 16x16.
 import { PX } from './pixel.js';
 import { bodyById } from '../data/vehicles.js';
+import { charById } from '../data/characters.js';
 
 export const P = {
   k: '#0b0f03', // contorno
@@ -186,8 +187,11 @@ const HEADS = {
 };
 export function headPX(id) {
   const h = HEADS[id] || HEADS.andres;
-  const px = new PX(h.rows[0].length, h.rows.length);
-  px.tpl(0, 0, h.rows, h.pal);
+  // Casco de 1 px con el color del personaje y contorno oscuro: se distingue quién es quién.
+  const px = new PX(h.rows[0].length + 4, h.rows.length + 4);
+  px.tpl(2, 2, h.rows, h.pal);
+  px.outline(charById(id).color);
+  px.outline(P.k);
   return px;
 }
 

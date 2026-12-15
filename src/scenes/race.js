@@ -107,6 +107,17 @@ export class RaceScene extends Phaser.Scene {
       });
     });
 
+    // Insignias con la cara de cada rival sobre su vehículo, para saber quién es quién.
+    this.badges = [];
+    this.views.forEach((v, j) => {
+      this.sim.karts.forEach((k) => {
+        if (k === v.k) return;
+        const b = this.add.image(0, 0, 'badge-' + k.char.id).setDepth(9).setScale(S);
+        this.views.forEach((v2, j2) => { if (j2 !== j) v2.cam.ignore(b); });
+        this.badges.push({ k, v, b });
+      });
+    });
+
     // Cajas, proyectiles y trampas
     this.boxSpr = this.sim.boxes.map((b) => this.add.image(b.x, b.y, 'box0').setDepth(2).setScale(S * 1.25));
     this.objSpr = new Map();
@@ -390,6 +401,12 @@ export class RaceScene extends Phaser.Scene {
       const v = tg.v;
       const d = k.P.len * 0.5 + 1.6;
       tg.t.setPosition(k.x + Math.cos(v.ang) * d, k.y + Math.sin(v.ang) * d).setVisible(game.players > 1 && k.fallT <= 0);
+    }
+
+    for (const bg of this.badges) {
+      const { k, v, b } = bg;
+      const d = k.P.len * 0.5 + 2.2;
+      b.setPosition(k.x + Math.cos(v.ang) * d, k.y + Math.sin(v.ang) * d).setRotation(-v.cam.rotation).setVisible(k.fallT <= 0);
     }
 
     // Cajas

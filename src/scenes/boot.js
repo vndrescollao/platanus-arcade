@@ -7,7 +7,7 @@ import { CHARACTERS } from '../data/characters.js';
 import { ITEM_IDS } from '../data/items.js';
 import { PARTS } from '../data/vehicles.js';
 import { iconPX, boxPX, gliderPX, conePX, oilPX, cloudPX, dronePX, vehiclePX } from '../gfx/art.js';
-import { portrait48 } from '../gfx/portraits.js';
+import { portrait48, badge18 } from '../gfx/portraits.js';
 import { getWorld } from '../world/worlds.js';
 
 export function addPX(scene, key, px) {
@@ -56,6 +56,7 @@ export class BootScene extends Phaser.Scene {
     const t0 = performance.now();
     buildThemeTextures(this);
     for (const c of CHARACTERS) addPX(this, 'por-' + c.id, portrait48(c.id));
+    for (const c of CHARACTERS) addPX(this, 'badge-' + c.id, badge18(c.id, c.color));
     for (const id of ITEM_IDS) addPX(this, 'ico-' + id, iconPX(id));
     for (let f = 0; f < 2; f++) addPX(this, 'box' + f, boxPX(f));
     for (const col of PARTS.color) addPX(this, 'glider-' + col, gliderPX(col));
