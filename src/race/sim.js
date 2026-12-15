@@ -11,6 +11,30 @@ const G = 24;
 const TIMED = ['paraguas', 'vientosur', 'jibia', 'nube', 'iman'];
 const TAU = Math.PI * 2;
 
+// Contacto entre dos cajas orientadas (SAT). Devuelve normal de a hacia b, penetración y punto de contacto.
+function boxOf(k) {
+  const c = Math.cos(k.h), s = Math.sin(k.h);
+  const L = k.P.len / 2, W = k.P.wid / 2;
+  return { c, s, L, W, pts: [[L, W], [L, -W], [-L, -W], [-L, W]].map(([u, v]) => [k.x + c * u - s * v, k.y + s * u + c * v]) };
+}
+export function obbContact(a, b) {
+  const A = boxOf(a), B = boxOf(b);
+  let best = Infinity, bnx = 0, bny = 0;
+  for (const [ax, ay] of [[A.c, A.s], [-A.s, A.c], [B.c, B.s], [-B.s, B.c]]) {
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [x, y] of A.pts) { const d = x * ax + y * ay; if (d < a0) a0 = d; if (d > a1) a1 = d; }
+    for (const [x, y] of B.pts) { const d = x * ax + y * ay; if (d < b0) b0 = d; if (d > b1) b1 = d; }
+    const o = Math.min(a1, b1) - Math.max(a0, b0);
+    if (o <= 0) return null;
+    if (o < best) { best = o; const dir = (b.x - a.x) * ax + (b.y - a.y) * ay >= 0 ? 1 : -1; bnx = ax * dir; bny = ay * dir; }
+  }
+  // Punto de contacto: el vértice más metido de una caja en la otra.
+  let px = 0, py = 0, dmax = -Infinity;
+  for (const [x, y] of B.pts) { const d = -((x - a.x) * bnx + (y - a.y) * bny); if (d > dmax) { dmax = d; px = x; py = y; } }
+  for (const [x, y] of A.pts) { const d = (x - b.x) * bnx + (y - b.y) * bny; if (d > dmax) { dmax = d; px = x; py = y; } }
+  return { nx: bnx, ny: bny, pen: best, px, py };
+}
+
 export class RaceSim {
   constructor({ track, racers, laps, difficulty, wear, seed = 1 }) {
     this.track = track;
@@ -46,7 +70,7 @@ export class RaceSim {
       id: i, char, build: r.build, stats, P, human: !!r.human, pIdx: r.human ? r.playerIndex : -1,
       circles, cr: Math.max(P.wid / 2 + 0.15, n === 1 ? Math.min(P.len / 2, 1.3) : P.wid / 2 + 0.15),
       x: 0, y: 0, h: 0, vx: 0, vy: 0, vF: 0, z: 0, vz: 0, air: false, glide: false, airT: 0,
-      hp: 100, steerVis: 0, slip: 0,
+      hp: 100, steerVis: 0, slip: 0, yawV: 0,
       drift: { on: false, dir: 0, charge: 0 }, boostT: 0, superT: 0, shieldT: 0, spinT: 0, invulnT: 0,
       cloudT: 0, inkT: 0, fallT: 0, stallT: 0, magnetT: 0,
       item: null, uses: 0, rouletteT: 0,
@@ -121,6 +145,8 @@ export class RaceSim {
     }
     this.collideKarts();
     this.props.step(dt);
+    // Lo que los choques empujaron contra un muro vuelve a quedar afuera.
+    for (const k of this.karts) if (k.fallT <= 0 && !k.air) this.wallCollide(k, true);
     this.stepProjectiles(dt);
     this.stepTraps(dt);
     this.stepBoxes(dt);
@@ -248,7 +274,8 @@ export class RaceSim {
         k.vz = 3.2; k.z = 0.01; k.air = true; k.hop = true; // pequeño salto
       }
       if (d.on && (!c.drift || vF < 9 || k.spinT > 0)) {
-        if (d.charge > 2.2) { k.boostT = Math.max(k.boostT, 1.2); this.emit({ type: 'miniturbo', k, lvl: 2 }); }
+        if (d.charge > 3.6) { k.boostT = Math.max(k.boostT, 1.8); this.emit({ type: 'miniturbo', k, lvl: 3 }); }
+        else if (d.charge > 2.2) { k.boostT = Math.max(k.boostT, 1.2); this.emit({ type: 'miniturbo', k, lvl: 2 }); }
         else if (d.charge > 1.0) { k.boostT = Math.max(k.boostT, 0.65); this.emit({ type: 'miniturbo', k, lvl: 1 }); }
         d.on = false; d.charge = 0;
       }
@@ -266,6 +293,7 @@ export class RaceSim {
       }
       if (P.moto) yaw *= 1.08;
       k.h += yaw * dt;
+      if (k.yawV) { k.h += k.yawV * dt; k.yawV *= Math.exp(-5 * dt); if (Math.abs(k.yawV) < 0.02) k.yawV = 0; }
       if (k.spinT > 0) { k.spinT -= dt; k.h += 11 * dt; vF *= Math.exp(-2.4 * dt); }
 
       // Agarre lateral (más bajo derrapando, con lluvia o en superficies sueltas)
@@ -292,6 +320,10 @@ export class RaceSim {
     }
 
     if (k.air && k.hop) k.vz -= G * 1.6 * dt; // el salto del derrape cae más rápido
+    // Pirueta: apretar derrape en el aire tras una rampa da un turbo al aterrizar.
+    if (k.air && !k.hop && !k.trick && k.airT > 0.08 && (k.human ? c.driftPressed : this.rand() < dt * 2.2 * this.diff.itemSkill)) {
+      k.trick = true; this.emit({ type: 'trick', k });
+    }
 
     k.vF = vF;
     k.vx = fx * vF + rx * vR;
@@ -326,7 +358,9 @@ export class RaceSim {
     if (!wasHop) {
       this.emit({ type: 'land', k, hard: k.vz < -6 });
       if (k.airT > 1.2) { k.boostT = Math.max(k.boostT, 0.5); }
+      if (k.trick) { k.boostT = Math.max(k.boostT, 1.0); this.emit({ type: 'boost', k, trick: true }); }
     }
+    k.trick = false;
     k.vz = 0;
   }
 
@@ -353,24 +387,31 @@ export class RaceSim {
   }
 
   // Colisión con muros: muestras sobre el contorno del vehículo.
-  wallCollide(k) {
+  wallCollide(k, quiet = false) {
     const t = this.track;
     const L = k.P.len / 2, Wd = k.P.wid / 2;
     const c = Math.cos(k.h), s = Math.sin(k.h);
-    const samples = [[L, 0], [L, Wd], [L, -Wd], [-L, Wd], [-L, -Wd], [-L, 0], [0, Wd], [0, -Wd]];
-    if (k.P.len > 4) samples.push([L / 2, Wd], [L / 2, -Wd], [-L / 2, Wd], [-L / 2, -Wd]);
-    let hit = false, nx = 0, ny = 0, impact = 0;
-    for (let iter = 0; iter < 8; iter++) {
+    // Muestras sobre el contorno de la caja (cada ~0,6 m), igual que el sprite.
+    const samples = k.wallSamples || (k.wallSamples = (() => {
+      const out = [];
+      const nL = Math.max(2, Math.ceil(k.P.len / 0.6)), nW = Math.max(1, Math.ceil(k.P.wid / 0.6));
+      for (let i = 0; i <= nL; i++) { const u = -L + (2 * L * i) / nL; out.push([u, Wd], [u, -Wd]); }
+      for (let j = 1; j < nW; j++) { const v = -Wd + (2 * Wd * j) / nW; out.push([L, v], [-L, v]); }
+      return out;
+    })());
+    let hit = false, nx = 0, ny = 0, impact = 0, cx = 0, cy = 0;
+    for (let iter = 0; iter < 16; iter++) {
       let sx = 0, sy = 0, cnt = 0;
       for (const [a, b] of samples) {
         const px = k.x + c * a - s * b, py = k.y + s * a + c * b;
         if (t.solidAt(px, py)) { sx += px - k.x; sy += py - k.y; cnt++; }
       }
       if (!cnt) break;
+      if (!hit) { cx = k.x + sx / cnt; cy = k.y + sy / cnt; }
       hit = true;
       const l = Math.hypot(sx, sy) || 1;
       nx = -sx / l; ny = -sy / l;
-      k.x += nx * 0.18; k.y += ny * 0.18;
+      k.x += nx * 0.12; k.y += ny * 0.12;
     }
     if (!hit) return;
     if (t.solidAt(k.x, k.y)) { // atrapado dentro de un muro
@@ -378,17 +419,30 @@ export class RaceSim {
       return;
     }
     const vn = k.vx * nx + k.vy * ny;
+    const sp = Math.hypot(k.vx, k.vy);
     if (vn < 0) {
       impact = -vn;
       const e = k.superT > 0 ? 0.6 : 0.25;
       k.vx -= (1 + e) * vn * nx; k.vy -= (1 + e) * vn * ny;
       const fr = impact > 8 ? 0.8 : impact > 4 ? 0.93 : 0.995;
       k.vx *= fr; k.vy *= fr;
-      if (impact > 3.5 && this.time - k.lastBump > 0.4) {
+      // Giro según dónde pega: una esquina hace rotar el vehículo hacia el muro.
+      // Al pegar en ángulo, el vehículo se endereza a lo largo del muro (rebote arcade, no se queda pegado).
+      let tx = -ny, ty = nx;
+      if (tx * Math.cos(k.h) + ty * Math.sin(k.h) < 0) { tx = -tx; ty = -ty; }
+      const off = angDiff(k.h, Math.atan2(ty, tx));
+      if (Math.abs(off) < 1.3) k.yawV = clamp(k.yawV + off * 4 * Math.min(1, impact / 10), -3, 3);
+      if (!quiet && impact > 3.5 && this.time - k.lastBump > 0.4) {
         k.lastBump = this.time;
         if (this.wear && k.superT <= 0) this.damage(k, (impact - 5) * 0.9);
-        this.emit({ type: 'bump', k, impact });
+        // Choque de frente muy fuerte: trompo corto.
+        if (impact > 20 && k.superT <= 0 && k.invulnT <= 0) { k.spinT = Math.max(k.spinT, 0.4); k.drift.on = false; }
+        this.emit({ type: 'bump', k, impact, x: cx, y: cy, nx, ny });
       }
+    } else if (!quiet && sp > 9 && this.time - (k.scrapeT || 0) > 0.07) {
+      // Roce a lo largo del muro: chispas.
+      k.scrapeT = this.time;
+      this.emit({ type: 'scrape', k, x: cx, y: cy, nx, ny, speed: sp });
     }
   }
 
@@ -400,48 +454,66 @@ export class RaceSim {
     if (before > 0 && k.hp === 0) this.emit({ type: 'wrecked', k });
   }
 
+  // Choque entre vehículos: cajas orientadas (SAT) del tamaño del sprite, empuje según masa,
+  // rebote con fricción, giro según dónde pega y trompo en golpes fuertes.
   collideKarts() {
     const ks = this.karts;
-    for (let i = 0; i < ks.length; i++) {
-      const a = ks[i];
-      if (a.fallT > 0) continue;
-      for (let j = i + 1; j < ks.length; j++) {
-        const b = ks[j];
-        if (b.fallT > 0) continue;
-        if (Math.abs(a.z - b.z) > 2) continue;
-        if (Math.abs(a.x - b.x) > 10 || Math.abs(a.y - b.y) > 10) continue;
-        let best = null;
-        for (const oa of a.circles) for (const ob of b.circles) {
-          const ax = a.x + Math.cos(a.h) * oa, ay = a.y + Math.sin(a.h) * oa;
-          const bx = b.x + Math.cos(b.h) * ob, by = b.y + Math.sin(b.h) * ob;
-          const dx = bx - ax, dy = by - ay;
-          const d = Math.hypot(dx, dy);
-          const ov = a.cr + b.cr - d;
-          if (ov > 0 && (!best || ov > best.ov)) best = { ov, nx: dx / (d || 1), ny: dy / (d || 1) };
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < ks.length; i++) {
+        const a = ks[i];
+        if (a.fallT > 0) continue;
+        for (let j = i + 1; j < ks.length; j++) {
+          const b = ks[j];
+          if (b.fallT > 0) continue;
+          if (Math.abs(a.z - b.z) > 2) continue;
+          const R = (a.P.len + b.P.len) / 2 + 0.5;
+          if (Math.abs(a.x - b.x) > R || Math.abs(a.y - b.y) > R) continue;
+          const c = obbContact(a, b);
+          if (!c) continue;
+          this.resolvePair(a, b, c, pass === 0);
         }
-        if (!best) continue;
-        const { ov, nx, ny } = best;
-        const ma = a.P.mass * (a.superT > 0 ? 6 : 1), mb = b.P.mass * (b.superT > 0 ? 6 : 1);
-        const ta = mb / (ma + mb), tb = ma / (ma + mb);
-        a.x -= nx * ov * ta; a.y -= ny * ov * ta;
-        b.x += nx * ov * tb; b.y += ny * ov * tb;
-        const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-        if (rv < 0) {
-          const jimp = (-(1.5) * rv) / (1 / ma + 1 / mb);
-          a.vx -= (jimp / ma) * nx; a.vy -= (jimp / ma) * ny;
-          b.vx += (jimp / mb) * nx; b.vy += (jimp / mb) * ny;
-          const imp = -rv;
-          if (imp > 4 && this.time - a.lastBump > 0.2) {
-            a.lastBump = b.lastBump = this.time;
-            this.damage(a, (imp - 4) * 0.8 * (mb / (ma + mb)) * 2);
-            this.damage(b, (imp - 4) * 0.8 * (ma / (ma + mb)) * 2);
-            this.emit({ type: 'kartBump', k: a, k2: b, impact: imp });
-          }
-        }
-        if (a.superT > 0 && b.superT <= 0) this.hit(b, a, 'hit', 'vientosur');
-        if (b.superT > 0 && a.superT <= 0) this.hit(a, b, 'hit', 'vientosur');
       }
     }
+  }
+
+  resolvePair(a, b, c, first) {
+    const { nx, ny, pen, px, py } = c; // normal de a hacia b
+    const ma = a.P.mass * (a.superT > 0 ? 6 : 1), mb = b.P.mass * (b.superT > 0 ? 6 : 1);
+    const ta = mb / (ma + mb), tb = ma / (ma + mb);
+    const corr = pen + 0.01;
+    a.x -= nx * corr * ta; a.y -= ny * corr * ta;
+    b.x += nx * corr * tb; b.y += ny * corr * tb;
+    const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (rv >= 0) return;
+    const e = 0.3;
+    const jn = (-(1 + e) * rv) / (1 / ma + 1 / mb);
+    // Fricción tangencial (raspón): frena el deslizamiento lateral entre ambos.
+    const tx = -ny, ty = nx;
+    const rt = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty;
+    const jt = clamp((-rt * 0.25) / (1 / ma + 1 / mb), -jn * 0.4, jn * 0.4);
+    a.vx -= (jn * nx + jt * tx) / ma; a.vy -= (jn * ny + jt * ty) / ma;
+    b.vx += (jn * nx + jt * tx) / mb; b.vy += (jn * ny + jt * ty) / mb;
+    // Giro: el impulso aplicado lejos del centro hace girar (momento de inercia de una caja).
+    const kick = (k, sgn, m) => {
+      const I = (m * (k.P.len * k.P.len + k.P.wid * k.P.wid)) / 12;
+      const rx = px - k.x, ry = py - k.y;
+      const torque = rx * (sgn * jn * ny) - ry * (sgn * jn * nx);
+      k.yawV = clamp(k.yawV + (torque / I) * 0.25, -2.5, 2.5);
+    };
+    if (a.superT <= 0) kick(a, -1, ma);
+    if (b.superT <= 0) kick(b, 1, mb);
+    const imp = -rv;
+    if (first && imp > 4 && this.time - Math.max(a.lastBump, b.lastBump) > 0.2) {
+      a.lastBump = b.lastBump = this.time;
+      this.damage(a, (imp - 4) * 0.8 * ta * 2);
+      this.damage(b, (imp - 4) * 0.8 * tb * 2);
+      // Golpe fuerte: el más liviano (o la moto) hace un trompo corto.
+      const spinLight = (k, share) => { if (k.superT <= 0 && k.invulnT <= 0 && imp * share > (k.P.moto ? 9 : 15)) { k.spinT = Math.max(k.spinT, 0.35 + share * 0.3); k.drift.on = false; } };
+      spinLight(a, ta); spinLight(b, tb);
+      this.emit({ type: 'kartBump', k: a, k2: b, impact: imp, x: px, y: py, nx, ny });
+    }
+    if (a.superT > 0 && b.superT <= 0) this.hit(b, a, 'hit', 'vientosur');
+    if (b.superT > 0 && a.superT <= 0) this.hit(a, b, 'hit', 'vientosur');
   }
 
   // ---------- Progreso, vueltas y posiciones ----------

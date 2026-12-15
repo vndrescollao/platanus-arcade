@@ -148,12 +148,34 @@ export class RaceFx {
         this.burst(k.x, k.y, [C.grey, C.smoke], e.hard ? 18 : 8, e.hard ? 8 : 5, { life: 0.5, size: 0.8 });
         if (e.hard) this.shake(k, 220, 0.009); else this.shake(k, 90, 0.003);
       } break;
-      case 'bump': if (k && e.impact > 9) this.shake(k, 120 + e.impact * 6, Math.min(0.012, e.impact * 0.0006)); break;
-      case 'kartBump': if (e.impact > 8) { this.shake(k, 100, 0.004); this.shake(e.k2, 100, 0.004); this.burst((k.x + e.k2.x) / 2, (k.y + e.k2.y) / 2, [C.white, C.gold], 8, 8, { life: 0.3, size: 0.4 }); } break;
+      case 'bump': if (k) {
+        const sev = Math.min(1, e.impact / 22);
+        const x = e.x ?? k.x, y = e.y ?? k.y;
+        this.cone(x, y, Math.atan2(e.ny || 0, e.nx || 0), 2.2, [C.white, C.gold, C.flame], 6 + sev * 16, 8 + sev * 10, { life: 0.35, size: 0.4, vz: 3, g: 18 });
+        if (sev > 0.35) { this.burst(x, y, [C.smoke, C.grey], 4 + sev * 6, 3, { life: 0.6, size: 0.9 }); this.ring(x, y, C.white, 0.4, 1.5 + sev * 3, 0.2, 0.3); }
+        k.squashT = 0.18 + sev * 0.12;
+        if (e.impact > 7) this.shake(k, 110 + e.impact * 7, Math.min(0.014, e.impact * 0.0006));
+      } break;
+      case 'kartBump': {
+        const sev = Math.min(1, e.impact / 18);
+        const x = e.x ?? (k.x + e.k2.x) / 2, y = e.y ?? (k.y + e.k2.y) / 2;
+        this.burst(x, y, [C.white, C.gold, C.flame], 5 + sev * 14, 6 + sev * 10, { life: 0.3, size: 0.4, vz: 3, g: 18 });
+        if (sev > 0.4) this.ring(x, y, C.white, 0.3, 1 + sev * 2.5, 0.18, 0.3);
+        k.squashT = e.k2.squashT = 0.15 + sev * 0.12;
+        if (e.impact > 5) { this.shake(k, 90 + sev * 120, 0.002 + sev * 0.006); this.shake(e.k2, 90 + sev * 120, 0.002 + sev * 0.006); }
+        break;
+      }
+      case 'scrape': if (k && this.near(e.x, e.y)) {
+        const tx = -(e.ny || 0), ty = e.nx || 0;
+        const dir = tx * k.vx + ty * k.vy > 0 ? -1 : 1;
+        for (let i = 0; i < 3; i++) this.part(e.x, e.y, tx * dir * (6 + rnd() * 8) + (e.nx || 0) * 3, ty * dir * (6 + rnd() * 8) + (e.ny || 0) * 3, rnd() < 0.5 ? C.gold : C.white, 0.22, { shape: 'line', w: 0.15, drag: 0.9 });
+      } break;
       case 'boostPad': if (k) this.speedLines(k, 6); break;
       case 'miniturbo': if (k) { const b = this.back(k); this.ring(b.x, b.y, e.lvl > 1 ? C.pink : C.cyan, 0.4, 2.4, 0.22, 0.3); } break;
       case 'wrecked': if (k) { this.burst(k.x, k.y, [C.flame, C.flame2, C.smoke], 22, 9, { life: 0.7, size: 0.8, vz: 5, g: 10 }); this.ring(k.x, k.y, C.flame, 1, 6, 0.4, 0.5); this.shake(k, 300, 0.012); } break;
       case 'box': this.ring(e.x, e.y, C.lime, 0.6, 3.2, 0.25, 0.3); break;
+      case 'trick': if (k) { k.trickT = 0.4; this.stars(k.x, k.y, 4, { key: 'fx-star-c' }); this.ring(k.x, k.y, C.cyan, 0.6, 3, 0.25, 0.3); } break;
+      case 'boost': if (k && e.trick) { const b = this.back(k); this.ring(b.x, b.y, C.cyan, 0.4, 3, 0.25, 0.35); this.speedLines(k, 8); } break;
       default: break;
     }
   }
@@ -365,6 +387,24 @@ export class RaceFx {
     for (const tr of sim.traps) if (tr.type === 'aceite' && rnd() < 0.03) this.part(tr.x + (rnd() - 0.5) * 3, tr.y + (rnd() - 0.5) * 3, 0, 0, C.white, 0.3, { size: 0.35 });
 
     this.draw(dt);
+    if (window.__turbo && window.__turbo.debugHit) this.debugHit();
+  }
+
+  // Depuración: celdas sólidas y círculos de choque alrededor de cada cámara.
+  debugHit() {
+    const g = this.g;
+    const t = this.sim.track;
+    for (const v of this.scene.views) {
+      const cx = Math.floor(v.cx), cy = Math.floor(v.cy);
+      for (let y = cy - 30; y < cy + 30; y++) for (let x = cx - 30; x < cx + 30; x++) {
+        const s = t.surf(x + 0.5, y + 0.5);
+        if (s === 8) g.lineStyle(0.08, 0xff0000, 0.9).strokeRect(x, y, 1, 1);
+        else if (s === 12) g.lineStyle(0.08, 0xff00ff, 0.6).strokeRect(x, y, 1, 1);
+      }
+    }
+    for (const k of this.sim.karts) {
+      for (const o of k.circles) g.lineStyle(0.1, 0x00ffff, 1).strokeCircle(k.x + Math.cos(k.h) * o, k.y + Math.sin(k.h) * o, k.cr);
+    }
   }
 
   // Al entrar a un atajo: confeti de pétalos y estela brillante mientras se recorre.

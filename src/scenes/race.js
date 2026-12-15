@@ -203,7 +203,7 @@ export class RaceScene extends Phaser.Scene {
         case 'count': sfx.count(); break;
         case 'go': sfx.go(); break;
         case 'boost': case 'boostPad': if (audible) sfx.boost(pan); if (k) this.burst(k, PCOL.flame, 10, -1); break;
-        case 'miniturbo': if (audible) sfx.miniturbo(pan, e.lvl); this.burst(k, e.lvl > 1 ? PCOL.spark2 : PCOL.spark1, 12, -1); break;
+        case 'miniturbo': if (audible) sfx.miniturbo(pan, e.lvl); this.burst(k, e.lvl > 2 ? 0xc9a2ff : e.lvl > 1 ? PCOL.spark2 : PCOL.spark1, 12 + e.lvl * 4, -1); break;
         case 'box': if (audible) sfx.box(pan); this.burstAt(e.x, e.y, PCOL.spark2, 10); break;
         case 'itemReady': if (k.human) sfx.itemReady(pan); break;
         case 'bump': if (audible) sfx.bump(pan, e.impact); this.burst(k, PCOL.white, 6, 1); break;
@@ -279,8 +279,8 @@ export class RaceScene extends Phaser.Scene {
         k.superT > 0 ? (r() < 0.5 ? PCOL.spark1 : PCOL.white) : (r() < 0.5 ? PCOL.flame : PCOL.flame2), 0.18 + r() * 0.12, 0.6);
     }
     if (k.drift.on && !k.air) {
-      const lvl = k.drift.charge > 1.6 ? 2 : k.drift.charge > 0.8 ? 1 : 0;
-      const col = lvl === 2 ? PCOL.spark2 : lvl === 1 ? PCOL.spark1 : PCOL.smoke;
+      const lvl = k.drift.charge > 3.6 ? 3 : k.drift.charge > 2.2 ? 2 : k.drift.charge > 1.0 ? 1 : 0;
+      const col = lvl === 3 ? (r() < 0.5 ? 0xc9a2ff : 0xffffff) : lvl === 2 ? PCOL.spark2 : lvl === 1 ? PCOL.spark1 : PCOL.smoke;
       for (const side of [-1, 1]) {
         if (r() < 0.6) this.addFx(bx + rx * side * k.P.wid * 0.5, by + ry * side * k.P.wid * 0.5, (r() - 0.5) * 6 - fx * 3, (r() - 0.5) * 6 - fy * 3, col, 0.2 + r() * 0.15, lvl ? 0.45 : 0.6);
       }
@@ -301,7 +301,7 @@ export class RaceScene extends Phaser.Scene {
       const k = v.k;
       const speed = Math.hypot(k.vx, k.vy);
       const sp01 = clamp(speed / 45, 0, 1);
-      const targetZoom = lerp(5.2, 4.1, sp01);
+      const targetZoom = lerp(5.2, 4.1, sp01) * (k.superT > 0 ? 0.86 : k.boostT > 0 ? 0.93 : 1);
       v.zoom = lerp(v.zoom, targetZoom, Math.min(1, dt * 2));
       let target = k.h;
       if (k.fallT > 0) target = v.ang;
@@ -322,7 +322,9 @@ export class RaceScene extends Phaser.Scene {
       const s = this.kartSpr[i];
       let rot = k.h;
       if (k.drift.on) rot += k.drift.dir * 0.28;
+      if (k.trickT > 0) { k.trickT -= dt; rot += (1 - k.trickT / 0.4) * Math.PI * 2; }
       let scale = S * (1 + k.z * 0.035);
+      if (k.squashT > 0) { k.squashT -= dt; scale *= 1 + Math.sin(k.squashT * 40) * 0.08 * Math.min(1, k.squashT * 6); }
       let alpha = 1;
       if (k.fallT > 0) { scale *= clamp(k.fallT, 0.2, 1); alpha = clamp(k.fallT * 1.5, 0, 1); }
       if (k.invulnT > 0 && k.spinT <= 0 && Math.floor(t * 16) % 2 === 0) alpha *= 0.45;
