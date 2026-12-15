@@ -327,8 +327,11 @@ export class RaceScene extends Phaser.Scene {
       const k = v.k;
       const speed = Math.hypot(k.vx, k.vy);
       const sp01 = clamp(speed / 45, 0, 1);
-      const targetZoom = lerp(5.2, 4.1, sp01) * (k.superT > 0 ? 0.86 : k.boostT > 0 ? 0.93 : 1);
-      v.zoom = lerp(v.zoom, targetZoom, Math.min(1, dt * 2));
+      // Zoom según velocidad, más un leve "golpe" de zoom con turbo. Los chunks se cargan según el zoom base
+      // (el golpe es chico y cabe en el margen), así el turbo no obliga a hornear chunks nuevos.
+      const baseZoom = lerp(5.2, 4.1, sp01);
+      v.zoomBase = lerp(v.zoomBase || v.zoom, baseZoom, Math.min(1, dt * 2));
+      v.zoom = lerp(v.zoom, baseZoom * (k.superT > 0 ? 0.92 : k.boostT > 0 ? 0.96 : 1), Math.min(1, dt * 2));
       let target = k.h;
       if (k.fallT > 0) target = v.ang;
       if (k.spinT > 0) target = v.ang;
@@ -341,7 +344,7 @@ export class RaceScene extends Phaser.Scene {
       cam.setRotation(-Math.PI / 2 - v.ang);
       cam.centerOn(v.cx, v.cy);
     }
-    this.chunks.stream(this.views.map((v) => ({ x: v.cx, y: v.cy, r: Math.hypot(v.cam.width, v.cam.height) / 2 / v.zoom + 8 })), 3);
+    this.chunks.stream(this.views.map((v) => ({ x: v.cx, y: v.cy, r: Math.hypot(v.cam.width, v.cam.height) / 2 / v.zoomBase + 8 })), 3);
     if (this.ambient) this.ambient.update(this.time.now, dt, this.views);
 
     // Corredores

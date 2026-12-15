@@ -58,6 +58,11 @@ export class RaceFx {
     tex(sc, 'fx-feather', () => featherPX().canvas(1));
     tex(sc, 'fx-plus', () => plusPX().canvas(1));
     tex(sc, 'fx-petal', () => petalPX().canvas(1));
+    tex(sc, 'fx-ring', () => {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 48;
+      const x = cv.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(24, 24, 22, 0, Math.PI * 2); x.stroke();
+      return cv;
+    });
     tex(sc, 'fx-petal-v', () => petalPX(P.vio2).canvas(1));
 
     // Capas
@@ -65,8 +70,11 @@ export class RaceFx {
     this.g = sc.add.graphics().setDepth(6.5);
     this.decals = [];
     this.parts = [];
+    this.partPool = [];
     this.imgPool = [];
     this.imgParts = [];
+    this.rings = [];
+    this.ringPool = [];
 
     const props = this.sim.props;
     this.obsSpr = props.obstacles.map((o) => sc.add.image(o.x, o.y, 'obs-' + o.kind).setDepth(2.2).setScale(S).setRotation(o.a));
@@ -91,11 +99,19 @@ export class RaceFx {
   near(x, y) { return this.scene.views.some((v) => Math.abs(v.cx - x) < 90 && Math.abs(v.cy - y) < 90); }
 
   part(x, y, vx, vy, c, life, o = {}) {
-    if (this.parts.length > 900) return;
-    this.parts.push({ x, y, vx, vy, c, life, max: life, z: o.z || 0, vz: o.vz || 0, g: o.g ?? 0, size: o.size || 0.5,
-      shape: o.shape || 'sq', drag: o.drag ?? 0.92, r: o.r || 0, vr: o.vr || 0, w: o.w || 0.3 });
+    if (this.parts.length > 500) return;
+    const p = this.partPool.pop() || {};
+    p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.c = c; p.life = life; p.max = life; p.z = o.z || 0; p.vz = o.vz || 0; p.g = o.g ?? 0;
+    p.size = o.size || 0.5; p.shape = o.shape || 'sq'; p.drag = o.drag ?? 0.92; p.r = o.r || 0; p.vr = o.vr || 0; p.w = o.w || 0.3;
+    this.parts.push(p);
   }
-  ring(x, y, c, r0, r1, life, w = 0.35) { this.part(x, y, 0, 0, c, life, { shape: 'ring', r: r0, vr: (r1 - r0) / life, w, drag: 1 }); }
+  // Anillo expansivo como imagen (un círculo trazado en Graphics por cada cámara cuesta caro).
+  ring(x, y, c, r0, r1, life) {
+    if (this.rings.length > 40) return;
+    const img = this.ringPool.pop() || this.scene.add.image(0, 0, 'fx-ring').setDepth(6.6);
+    img.setVisible(true).setTint(c).setPosition(x, y);
+    this.rings.push({ img, r: r0, vr: (r1 - r0) / life, life, max: life });
+  }
   burst(x, y, c, n, sp = 8, o = {}) {
     for (let i = 0; i < n; i++) {
       const a = rnd() * TAU, s = sp * (0.3 + rnd() * 0.7);
@@ -363,16 +379,32 @@ export class RaceFx {
   render(dt, t) {
     const sim = this.sim;
     const props = sim.props;
-    props.obstacles.forEach((o, i) => this.obsSpr[i].setTexture('obs-' + o.kind + (o.broken ? '-b' : '')).setAlpha(o.broken ? 0.75 : 1));
+    // Sólo se actualiza y dibuja lo que está cerca de alguna cámara (el resto queda oculto).
+    const vs = this.scene.views.map((v) => ({ x: v.cx, y: v.cy, r: Math.hypot(v.cam.width, v.cam.height) / 2 / v.zoom + 8 }));
+    const seen = (x, y) => { for (const v of vs) if (Math.abs(v.x - x) < v.r && Math.abs(v.y - y) < v.r) return true; return false; };
+    props.obstacles.forEach((o, i) => {
+      const s = this.obsSpr[i], on = seen(o.x, o.y);
+      if (s.visible !== on) s.setVisible(on);
+      if (!on) return;
+      const key = 'obs-' + o.kind + (o.broken ? '-b' : '');
+      if (s.texture.key !== key) s.setTexture(key).setAlpha(o.broken ? 0.75 : 1);
+    });
     props.cars.forEach((c, i) => {
-      this.carSpr[i].setPosition(c.x, c.y).setRotation(c.a + this.carRot).setAlpha(c.fade).setTint(c.stunT > 0 && Math.floor(t * 10) % 2 ? 0xffd0c0 : 0xffffff);
-      this.carShadow[i].setPosition(c.x + 0.3, c.y + 0.3).setRotation(c.a).setAlpha(0.3 * c.fade);
+      const s = this.carSpr[i], sh = this.carShadow[i], on = c.fade > 0.01 && seen(c.x, c.y);
+      if (s.visible !== on) { s.setVisible(on); sh.setVisible(on); }
+      if (!on) return;
+      s.setPosition(c.x, c.y).setRotation(c.a + this.carRot).setAlpha(c.fade).setTint(c.stunT > 0 && Math.floor(t * 10) % 2 ? 0xffd0c0 : 0xffffff);
+      sh.setPosition(c.x + 0.3, c.y + 0.3).setRotation(c.a).setAlpha(0.3 * c.fade);
       if (c.stunT > 0 && rnd() < 0.3) this.part(c.x, c.y, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2, C.smoke, 0.6, { size: 0.9, z: 1 });
     });
     props.walkers.forEach((w, i) => {
-      const s = this.pedSpr[i];
+      const s = this.pedSpr[i], on = seen(w.x, w.y);
+      if (s.visible !== on) s.setVisible(on);
+      if (!on) return;
       const down = w.downT > 0;
-      s.setPosition(w.x, w.y).setRotation(w.a).setTexture(this.pedKey[i] + `${down ? 'd' : (w.waitT > 0 || w.dodgeT > 0 ? 0 : Math.floor(w.step * 2.5) % 2)}`);
+      const key = this.pedKey[i] + `${down ? 'd' : (w.waitT > 0 || w.dodgeT > 0 ? 0 : Math.floor(w.step * 2.5) % 2)}`;
+      s.setPosition(w.x, w.y).setRotation(w.a);
+      if (s.texture.key !== key) s.setTexture(key);
       if (down && Math.floor(t * 6) !== Math.floor((t - dt) * 6)) {
         const a = t * 5;
         for (let j = 0; j < 2; j++) this.part(w.x + Math.cos(a + j * Math.PI) * 0.9, w.y + Math.sin(a + j * Math.PI) * 0.9, 0, 0, C.gold, 0.18, { size: 0.35, z: 1.2 });
@@ -462,27 +494,33 @@ export class RaceFx {
   draw(dt) {
     const g = this.g;
     g.clear();
+    const vs = this.scene.views.map((v) => ({ x: v.cx, y: v.cy, r: Math.hypot(v.cam.width, v.cam.height) / 2 / v.zoom + 4 }));
+    const seen = (x, y) => { for (const v of vs) if (Math.abs(v.x - x) < v.r && Math.abs(v.y - y) < v.r) return true; return false; };
+    for (let i = this.rings.length - 1; i >= 0; i--) {
+      const o = this.rings[i];
+      o.life -= dt; o.r += o.vr * dt;
+      if (o.life <= 0) { o.img.setVisible(false); this.ringPool.push(o.img); this.rings.splice(i, 1); continue; }
+      o.img.setScale(o.r / 22).setAlpha(Math.min(1, (o.life / o.max) * 1.6));
+    }
     const ps = this.parts;
     let w = 0;
     for (let i = 0; i < ps.length; i++) {
       const p = ps[i];
       p.life -= dt;
-      if (p.life <= 0) continue;
+      if (p.life <= 0) { this.partPool.push(p); continue; }
       p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.drag !== 1) { const d = Math.pow(p.drag, dt * 60); p.vx *= d; p.vy *= d; }
       if (p.g || p.vz) { p.vz -= p.g * dt; p.z = Math.max(0, p.z + p.vz * dt); if (p.z === 0 && p.vz < 0) { p.vz *= -0.3; p.vx *= 0.6; p.vy *= 0.6; } }
+      ps[w++] = p;
+      if (!seen(p.x, p.y)) continue;
       const k = p.life / p.max;
       const ox = p.z * 0.25, oy = -p.z * 0.35;
-      if (p.shape === 'ring') {
-        p.r += p.vr * dt;
-        g.lineStyle(p.w, p.c, Math.min(1, k * 1.6)).strokeCircle(p.x, p.y, p.r);
-      } else if (p.shape === 'line') {
+      if (p.shape === 'line') {
         g.lineStyle(p.w, p.c, Math.min(1, k * 2)).lineBetween(p.x + ox, p.y + oy, p.x + ox - p.vx * 0.05, p.y + oy - p.vy * 0.05);
       } else {
         const s = p.size * (0.5 + 0.5 * k);
         g.fillStyle(p.c, 1).fillRect(p.x + ox - s / 2, p.y + oy - s / 2, s, s);
       }
-      ps[w++] = p;
     }
     ps.length = w;
 
@@ -518,6 +556,9 @@ export class RaceFx {
 
   destroy() {
     for (const d of this.decals) d.img.destroy();
+    for (const o of this.rings) o.img.destroy();
+    for (const img of this.ringPool) img.destroy();
+    this.rings = []; this.ringPool = [];
     this.decals = [];
   }
 }

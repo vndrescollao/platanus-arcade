@@ -137,16 +137,19 @@ export class RaceSim {
       let c;
       if (k.human && !k.finished) c = controls[k.pIdx] || NO_INPUT;
       else c = this.aiControl(k, dt, leaderHumanProg);
-      const was = [k.shieldT, k.superT, k.inkT, k.cloudT, k.magnetT];
+      const w0 = k.shieldT, w1 = k.superT, w2 = k.inkT, w3 = k.cloudT, w4 = k.magnetT;
       this.stepKart(k, c, dt);
       // Fin de efectos con duración (para sonidos y efectos de término).
-      const now = [k.shieldT, k.superT, k.inkT, k.cloudT, k.magnetT];
-      for (let i = 0; i < 5; i++) if (was[i] > 0 && now[i] <= 0) this.emit({ type: 'itemEnd', k, id: TIMED[i] });
+      if (w0 > 0 && k.shieldT <= 0) this.emit({ type: 'itemEnd', k, id: TIMED[0] });
+      if (w1 > 0 && k.superT <= 0) this.emit({ type: 'itemEnd', k, id: TIMED[1] });
+      if (w2 > 0 && k.inkT <= 0) this.emit({ type: 'itemEnd', k, id: TIMED[2] });
+      if (w3 > 0 && k.cloudT <= 0) this.emit({ type: 'itemEnd', k, id: TIMED[3] });
+      if (w4 > 0 && k.magnetT <= 0) this.emit({ type: 'itemEnd', k, id: TIMED[4] });
     }
     this.collideKarts();
     this.props.step(dt);
-    // Lo que los choques empujaron contra un muro vuelve a quedar afuera.
-    for (const k of this.karts) if (k.fallT <= 0 && !k.air) this.wallCollide(k, true);
+    // Segunda pasada de muros sólo para quien fue empujado por otro vehículo en este paso.
+    for (const k of this.karts) { if (k.pushed && k.fallT <= 0 && !k.air) this.wallCollide(k, true); k.pushed = false; }
     this.stepProjectiles(dt);
     this.stepTraps(dt);
     this.stepBoxes(dt);
@@ -459,7 +462,8 @@ export class RaceSim {
   // rebote con fricción, giro según dónde pega y trompo en golpes fuertes.
   collideKarts() {
     const ks = this.karts;
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0, touched = true; pass < 2 && touched; pass++) {
+      touched = false; // la segunda pasada sólo hace falta si hubo algún contacto
       for (let i = 0; i < ks.length; i++) {
         const a = ks[i];
         if (a.fallT > 0) continue;
@@ -471,6 +475,7 @@ export class RaceSim {
           if (Math.abs(a.x - b.x) > R || Math.abs(a.y - b.y) > R) continue;
           const c = obbContact(a, b);
           if (!c) continue;
+          touched = true;
           this.resolvePair(a, b, c, pass === 0);
         }
       }
@@ -482,7 +487,7 @@ export class RaceSim {
     const ma = a.P.mass * (a.superT > 0 ? 6 : 1), mb = b.P.mass * (b.superT > 0 ? 6 : 1);
     const ta = mb / (ma + mb), tb = ma / (ma + mb);
     const corr = pen + 0.01;
-    a.x -= nx * corr * ta; a.y -= ny * corr * ta;
+    a.x -= nx * corr * ta; a.y -= ny * corr * ta; a.pushed = b.pushed = true;
     b.x += nx * corr * tb; b.y += ny * corr * tb;
     const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
     if (rv >= 0) return;

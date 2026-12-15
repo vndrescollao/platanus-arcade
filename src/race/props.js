@@ -90,7 +90,7 @@ export class Props {
     const life = c.life || LIFE[c.id] || (t.world && t.world.life) || {};
     this.lanes = (life.traffic || []).map((L) => {
       const closed = L.pts.length > 2 && L.pts[0][0] === L.pts[L.pts.length - 1][0] && L.pts[0][1] === L.pts[L.pts.length - 1][1];
-      return { pts: L.pts, cum: polyLen(L.pts), closed, speed: L.speed || 10, bus: L.bus === true ? 1 : +L.bus || 0, busVariant: L.busVariant };
+      return { pts: L.pts, cum: polyLen(L.pts), closed, speed: L.speed || 10, bus: L.bus === true ? 1 : +L.bus || 0, busVariant: L.busVariant, cars: [] };
     });
     this.cars = [];
     (life.traffic || []).forEach((L, li) => {
@@ -119,7 +119,7 @@ export class Props {
         });
       }
     });
-    for (const car of this.cars) this.placeCar(car);
+    for (const car of this.cars) { car.lane.cars.push(car); this.placeCar(car); }
     for (const w of this.walkers) this.placeWalker(w);
   }
 
@@ -136,10 +136,16 @@ export class Props {
     if (w.downT <= 0 && w.dodgeT <= 0) w.a = p.a + (w.dir < 0 ? Math.PI : 0);
   }
 
-  step(dt) {
+  step(dt0) {
+    const dt = dt0;
     const sim = this.sim;
     const karts = sim.karts;
     this.hz = null;
+    // Lo que está lejos de todos los corredores se mueve 1 de cada 4 pasos (con dt x4) y no choca:
+    // nadie lo ve de cerca y ahorra CPU en mapas con mucha vida.
+    this.tick = (this.tick || 0) + 1;
+    const LOD = 4, FAR = 70;
+    const near = (x, y, r) => { for (const k of karts) if (Math.abs(k.x - x) < r && Math.abs(k.y - y) < r) return true; return false; };
     // ---- Obstáculos ----
     for (const o of this.obstacles) {
       if (o.broken) {
@@ -164,7 +170,11 @@ export class Props {
     }
 
     // ---- Tránsito ----
-    for (const car of this.cars) {
+    for (let ci = 0; ci < this.cars.length; ci++) {
+      const car = this.cars[ci];
+      car.near = near(car.x, car.y, FAR);
+      if (!car.near && (this.tick + ci) % LOD) continue;
+      const dt = car.near ? dt0 : dt0 * LOD;
       const lane = car.lane;
       const len = lane.cum[lane.cum.length - 1];
       car.honkT = Math.max(0, car.honkT - dt);
@@ -182,8 +192,8 @@ export class Props {
           const fwd = dx * fx + dy * fy, lat = Math.abs(-dx * fy + dy * fx);
           if (fwd > 0 && fwd < car.len / 2 + 6 && lat < 1.8) { block = true; break; }
         }
-        for (const o of this.cars) {
-          if (o === car || o.lane !== lane) continue;
+        for (const o of lane.cars) {
+          if (o === car) continue;
           let d = o.s - car.s; if (lane.closed && d < 0) d += len;
           if (d > 0 && d < (car.len + o.len) / 2 + 3) { block = true; break; }
         }
@@ -200,7 +210,7 @@ export class Props {
       }
       car.fade = lane.closed ? 1 : clamp(Math.min(car.s, len - car.s) / 6, 0, 1);
       this.placeCar(car);
-      if (car.fade < 0.5) continue;
+      if (car.fade < 0.5 || !car.near) continue;
       // Choque con los vehículos de carrera (caja contra círculos).
       const c = Math.cos(car.a), s = Math.sin(car.a);
       for (const k of karts) {
@@ -220,7 +230,7 @@ export class Props {
         const nl = Math.hypot(nlx, nly) || 1;
         const nx = (nlx * c - nly * s) / nl, ny = (nlx * s + nly * c) / nl;
         const pen = rr - d;
-        k.x += nx * pen; k.y += ny * pen;
+        k.x += nx * pen; k.y += ny * pen; k.pushed = true;
         const rvx = k.vx - car.vx, rvy = k.vy - car.vy;
         const vn = rvx * nx + rvy * ny;
         if (vn >= 0) continue;
@@ -247,7 +257,11 @@ export class Props {
     }
 
     // ---- Peatones ----
-    for (const w of this.walkers) {
+    for (let wi = 0; wi < this.walkers.length; wi++) {
+      const w = this.walkers[wi];
+      w.near = near(w.x, w.y, FAR);
+      if (!w.near && (this.tick + wi) % LOD) continue;
+      const dt = w.near ? dt0 : dt0 * LOD;
       if (w.downT > 0) {
         w.downT -= dt;
         w.ox += w.dvx * dt; w.oy += w.dvy * dt;
@@ -271,6 +285,7 @@ export class Props {
         if (w.s <= 0 || w.s >= w.len) { w.s = clamp(w.s, 0, w.len); w.dir = -w.dir; w.waitT = 1.5 + sim.rand() * 4; }
       }
       this.placeWalker(w);
+      if (!w.near) continue;
       for (const k of karts) {
         if (k.z > 1.2 || k.fallT > 0) continue;
         const dx = w.x - k.x, dy = w.y - k.y;
@@ -309,10 +324,17 @@ export class Props {
   hazards() { return this.hz || (this.hz = this.buildHazards()); }
 
   buildHazards() {
-    const out = [];
-    for (const o of this.obstacles) if (!o.broken && o.kind !== 'cones') out.push({ x: o.x, y: o.y, r: o.r });
-    for (const c of this.cars) if (c.fade > 0.5) out.push({ x: c.x, y: c.y, r: c.len / 2, vx: c.vx, vy: c.vy });
-    for (const w of this.walkers) if (w.downT <= 0) out.push({ x: w.x, y: w.y, r: 0.6 });
+    const out = this.hzBuf || (this.hzBuf = []);
+    let n = 0;
+    const put = (x, y, r, vx, vy) => {
+      const h = out[n] || (out[n] = { x: 0, y: 0, r: 0, vx: undefined, vy: undefined });
+      h.x = x; h.y = y; h.r = r; h.vx = vx; h.vy = vy; n++;
+    };
+    for (const o of this.obstacles) if (!o.broken && o.kind !== 'cones') put(o.x, o.y, o.r);
+    for (const c of this.cars) if (c.near && c.fade > 0.5) put(c.x, c.y, c.len / 2, c.vx, c.vy);
+    for (const w of this.walkers) if (w.near && w.downT <= 0) put(w.x, w.y, 0.6);
+    out.length = n;
     return out;
   }
+
 }
