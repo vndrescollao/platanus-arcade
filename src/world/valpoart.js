@@ -5,7 +5,11 @@ import { PXM, CHUNK } from '../config.js';
 import { drawShape } from './track.js';
 import { WorldRenderer, U, NOISE, BAYER, hash2 } from './worldrender.js';
 import { treeSprite, carSprite, flowerbed } from '../gfx/mapsprites.js';
+<<<<<<< HEAD
 import { rgb, shade, tint, VC, lamp2Sprite, bollardSprite, benchSprite, awningSprite, cartSprite, kioskSprite, telescopeSprite, boomSprite, reeferSprite, rowboatSprite, muralSprite, stallSprite } from '../gfx/worldsprites.js';
+=======
+import { rgb, shade, tint, VC, lamp2Sprite, bollardSprite, benchSprite, awningSprite, cartSprite, kioskSprite, telescopeSprite, boomSprite, reeferSprite, rowboatSprite, muralSprite } from '../gfx/worldsprites.js';
+>>>>>>> 6828bb8c7f4b60fa90cbb58b3d4169acc4437a15
 
 const PAL = {
   ground: '#9ccc5e', hill: '#a8cf6a', hill1: '#97c25c', park: '#7fd062', parkHi: '#a6e27a', parkLo: '#5fb24c',
@@ -82,9 +86,12 @@ function ground(ctx, f) {
         drawShape(ctx, f, PAL.paseo);
         drawShape(ctx, { ...f, width: f.width - 3 }, PAL.paseo1);
         drawShape(ctx, { ...f, width: f.width - 4 }, PAL.paseo);
+<<<<<<< HEAD
       } else if (f.feria) {
         drawShape(ctx, f, PAL.paseo);
         drawShape(ctx, { ...f, width: f.width - 2 }, PAL.paseo1);
+=======
+>>>>>>> 6828bb8c7f4b60fa90cbb58b3d4169acc4437a15
       } else if (f.alley) {
         drawShape(ctx, f, PAL.port1);
       } else drawShape(ctx, f, PAL.walk);
@@ -296,7 +303,10 @@ function drawBuilding(P, f, rnd) {
     case 'liftStation': return liftStation(P, f, X0, Y0, w, h);
     case 'station': return trainStation(P, X0, Y0, w, h);
     case 'office': return aduana(P, X0, Y0, w, h);
+<<<<<<< HEAD
     case 'congreso': return congreso(P, X0, Y0, w, h);
+=======
+>>>>>>> 6828bb8c7f4b60fa90cbb58b3d4169acc4437a15
     default: return planBuilding(P, f, X0, Y0, w, h, rnd);
   }
 }
@@ -457,6 +467,7 @@ function palace(P, f, X0, Y0, w, h, rnd) {
   P.px(tx, ty, '#ffd23f');
 }
 
+<<<<<<< HEAD
 function congreso(P, X0, Y0, w, h) {
   // Congreso Nacional: dos torres de hormigón claro con franjas de vidrio azul, unidas por un gran
   // pórtico vidriado en arco; al frente (norte) una explanada con mástiles y jardineras con flores.
@@ -499,6 +510,8 @@ function congreso(P, X0, Y0, w, h) {
   for (let i = 0; i < 4; i++) P.rect(mx + 6, by + 2 + i * 4, mw - 12, 2, i & 1 ? '#e6e2da' : '#ffffff');   // escalinata
 }
 
+=======
+>>>>>>> 6828bb8c7f4b60fa90cbb58b3d4169acc4437a15
 function liftStation(P, f, X0, Y0, w, h) {
   P.rect(X0, Y0, w, h, '#c0392b');
   for (let y = Y0 + 1; y < Y0 + h - 1; y += 2) P.rect(X0 + 1, y, w - 2, 1, '#e0564a');
@@ -686,7 +699,10 @@ function sprite(f) {
     case 'reefer': return reeferSprite();
     case 'rowboat': return rowboatSprite(f.c);
     case 'mural': return muralSprite(f.seed);
+<<<<<<< HEAD
     case 'stall': return stallSprite(f.c);
+=======
+>>>>>>> 6828bb8c7f4b60fa90cbb58b3d4169acc4437a15
     case 'car': return carSprite(f.c, f.vert);
     case 'flowers': return flowerbed(Math.round(f.w * PXM), Math.round(f.h * PXM), f.seed || 0, f.round !== false);
     default: return null;
@@ -710,7 +726,11 @@ export const VALPO_THEME = {
   shadowTint: [0.66, 0.7, 0.86],
   pad: (f) => (f.type === 'deco' ? (f.d === 'crane' ? 60 : f.d === 'ship' ? 10 : (f.canopy ? f.canopy * 1.6 + 1 : 4)) : f.type === 'building' ? 9 : f.type === 'tower' ? 16 : 2),
   // radio que debe quedar libre de la pista para dibujar un adorno (-1: siempre se dibuja)
+<<<<<<< HEAD
   clearR: (f) => (f.d === 'tree' || f.d === 'palm' ? f.canopy || 3 : f.d === 'crane' || f.d === 'ship' || f.d === 'arch' || f.d === 'mural' || f.d === 'flowers' || f.d === 'stall' ? -1 : f.d === 'awning' ? 1 : 1.2),
+=======
+  clearR: (f) => (f.d === 'tree' || f.d === 'palm' ? f.canopy || 3 : f.d === 'crane' || f.d === 'ship' || f.d === 'arch' || f.d === 'mural' || f.d === 'flowers' ? -1 : f.d === 'awning' ? 1 : 1.2),
+>>>>>>> 6828bb8c7f4b60fa90cbb58b3d4169acc4437a15
 };
 
 export class ValpoRenderer extends WorldRenderer {
