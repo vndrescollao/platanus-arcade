@@ -31,15 +31,15 @@ Cada cambio en `main` publica los instaladores en [Releases › app](https://git
 
 | Equipo | Archivo |
 | --- | --- |
-| Mac con chip Apple (M1 o posterior) | [Turbo-Conce-mac-arm64.dmg](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Turbo-Conce-mac-arm64.dmg) |
-| Mac con Intel | [Turbo-Conce-mac-x64.dmg](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Turbo-Conce-mac-x64.dmg) |
-| Windows | [Turbo-Conce-windows.exe](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Turbo-Conce-windows.exe) |
-| Linux | [Turbo-Conce-linux.AppImage](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Turbo-Conce-linux.AppImage) |
+| Mac con chip Apple (M1 o posterior) | [Rush-mac-arm64.dmg](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Rush-mac-arm64.dmg) |
+| Mac con Intel | [Rush-mac-x64.dmg](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Rush-mac-x64.dmg) |
+| Windows | [Rush-windows.exe](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Rush-windows.exe) |
+| Linux | [Rush-linux.AppImage](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Rush-linux.AppImage) |
 
-En Mac: abre el `.dmg` y arrastra **Turbo Conce** a Aplicaciones. La app no está firmada con una cuenta de Apple Developer, así que la primera vez macOS la bloquea: abre **Ajustes del Sistema › Privacidad y seguridad**, baja hasta el aviso de Turbo Conce y pulsa **Abrir igualmente**. Si dice que la app "está dañada", ejecuta una vez en Terminal:
+En Mac: abre el `.dmg` y arrastra **Rush** a Aplicaciones. La app no está firmada con una cuenta de Apple Developer, así que la primera vez macOS la bloquea: abre **Ajustes del Sistema › Privacidad y seguridad**, baja hasta el aviso de Rush y pulsa **Abrir igualmente**. Si dice que la app "está dañada", ejecuta una vez en Terminal:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Turbo Conce.app"
+xattr -dr com.apple.quarantine "/Applications/Rush.app"
 ```
 
 La app abre a pantalla completa. F11 o Cmd+Ctrl+F sale o vuelve a pantalla completa, y Cmd+Q cierra. Los mandos PS4/PS5 funcionan igual que en el navegador (presiona un botón para que se detecten).
@@ -53,7 +53,7 @@ Cada cambio en `main` también se publica en https://vndrescollao.github.io/plat
 ```bash
 npm install
 npm run app          # abre el juego en una ventana de escritorio (Electron)
-npm run dist:mac     # genera release/Turbo-Conce-mac-arm64.dmg y -x64.dmg (solo en macOS)
+npm run dist:mac     # genera release/Rush-mac-arm64.dmg y -x64.dmg (solo en macOS)
 npm run dist:win     # instalador de Windows
 npm run dist:linux   # AppImage de Linux
 npm run test:app     # abre la app, revisa errores y guarda una captura en e2e-shots/app.png
