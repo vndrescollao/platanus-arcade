@@ -5,7 +5,7 @@ import { PXM, CHUNK } from '../config.js';
 import { drawShape } from './track.js';
 import { WorldRenderer, U, NOISE, BAYER, hash2 } from './worldrender.js';
 import { treeSprite, carSprite, flowerbed } from '../gfx/mapsprites.js';
-import { rgb, shade, tint, VC, lamp2Sprite, bollardSprite, benchSprite, awningSprite, cartSprite, kioskSprite, telescopeSprite, boomSprite, reeferSprite, rowboatSprite, muralSprite } from '../gfx/worldsprites.js';
+import { rgb, shade, tint, VC, lamp2Sprite, bollardSprite, benchSprite, awningSprite, cartSprite, kioskSprite, telescopeSprite, boomSprite, reeferSprite, rowboatSprite, muralSprite, stallSprite } from '../gfx/worldsprites.js';
 
 const PAL = {
   ground: '#9ccc5e', hill: '#a8cf6a', hill1: '#97c25c', park: '#7fd062', parkHi: '#a6e27a', parkLo: '#5fb24c',
@@ -82,6 +82,9 @@ function ground(ctx, f) {
         drawShape(ctx, f, PAL.paseo);
         drawShape(ctx, { ...f, width: f.width - 3 }, PAL.paseo1);
         drawShape(ctx, { ...f, width: f.width - 4 }, PAL.paseo);
+      } else if (f.feria) {
+        drawShape(ctx, f, PAL.paseo);
+        drawShape(ctx, { ...f, width: f.width - 2 }, PAL.paseo1);
       } else if (f.alley) {
         drawShape(ctx, f, PAL.port1);
       } else drawShape(ctx, f, PAL.walk);
@@ -293,6 +296,7 @@ function drawBuilding(P, f, rnd) {
     case 'liftStation': return liftStation(P, f, X0, Y0, w, h);
     case 'station': return trainStation(P, X0, Y0, w, h);
     case 'office': return aduana(P, X0, Y0, w, h);
+    case 'congreso': return congreso(P, X0, Y0, w, h);
     default: return planBuilding(P, f, X0, Y0, w, h, rnd);
   }
 }
@@ -451,6 +455,48 @@ function palace(P, f, X0, Y0, w, h, rnd) {
   const tx = X0 + 10, ty = Y0 + fh + 8;
   for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) { const dd = x * x + y * y; if (dd <= 64) P.px(tx + x, ty + y, dd > 49 ? '#2e5a4a' : x + y < 0 ? '#7ad0b0' : '#4aa888'); }
   P.px(tx, ty, '#ffd23f');
+}
+
+function congreso(P, X0, Y0, w, h) {
+  // Congreso Nacional: dos torres de hormigón claro con franjas de vidrio azul, unidas por un gran
+  // pórtico vidriado en arco; al frente (norte) una explanada con mástiles y jardineras con flores.
+  const ex = Math.floor(h * 0.24);                       // explanada hacia Pedro Montt
+  P.rect(X0, Y0, w, ex, '#f3ead8');
+  for (let x = X0; x < X0 + w; x += 24) P.rect(x, Y0, 2, ex, '#e2d6bc');
+  for (let y = Y0 + 10; y < Y0 + ex; y += 24) P.rect(X0, y, w, 2, '#e2d6bc');
+  const FL = ['#ff6fa8', '#ffd23f', '#ffffff', '#c86bff', '#ff8a3d'];
+  for (let x = X0 + 18, i = 0; x < X0 + w - 60; x += 96, i++) {   // jardineras con flores
+    const y = Y0 + ex - 22;
+    P.rect(x, y, 56, 16, '#9a7650'); P.rect(x + 2, y + 2, 52, 12, '#4fae4a');
+    for (let k = 0; k < 18; k++) { const fx = x + 4 + ((k * 13 + i * 7) % 48), fy = y + 4 + ((k * 5) % 8); P.rect(fx, fy, 2, 2, FL[(i + k) % 5]); }
+  }
+  for (let x = X0 + 60; x < X0 + w - 40; x += 96) {        // mástiles con bandera chilena
+    P.rect(x, Y0 + 6, 2, 34, '#7a7a8a'); P.rect(x - 1, Y0 + 38, 4, 3, '#4a4a5a');
+    P.rect(x + 2, Y0 + 6, 8, 6, '#2a5ad8'); P.rect(x + 5, Y0 + 8, 2, 2, '#ffffff');
+    P.rect(x + 10, Y0 + 6, 16, 6, '#ffffff'); P.rect(x + 2, Y0 + 12, 24, 6, '#e8323c');
+  }
+  const by = Y0 + ex, bh = h - ex, wing = Math.floor(w * 0.34);
+  for (const x of [X0, X0 + w - wing]) {
+    P.rect(x, by, wing, bh, '#b4b9c2');
+    P.rect(x + 4, by + 4, wing - 8, bh - 8, '#eef0f4');
+    for (let y = by + 18; y < by + bh - 16; y += 30) {    // losas y franjas de vidrio
+      P.rect(x + 10, y, wing - 20, 14, '#3f80d0'); P.rect(x + 10, y, wing - 20, 3, '#a6d8ff');
+      for (let xx = x + 10; xx < x + wing - 10; xx += 22) P.rect(xx, y, 2, 14, '#dfe8f2');
+    }
+    const cx = x + Math.floor(wing / 2);                  // equipos en la azotea
+    P.rect(cx - 40, by + bh - 34, 80, 22, '#c4c9d1'); P.rect(cx - 34, by + bh - 30, 18, 14, '#8a92a0'); P.rect(cx + 16, by + bh - 30, 18, 14, '#8a92a0');
+    P.rect(x + 4, by + 4, wing - 8, 2, '#ffffff');
+    frame(P, x, by, wing, bh, '#5a6474');
+  }
+  const mx = X0 + wing, mw = w - 2 * wing, py = by + 20, ph = bh - 40;
+  P.rect(mx, by + 8, mw, bh - 16, '#d8dce4');              // pórtico vidriado
+  P.rect(mx + 10, py, mw - 20, ph, '#7cc4f2');
+  for (let x = mx + 10; x < mx + mw - 10; x += 26) P.rect(x, py, 2, ph, '#e8f6ff');
+  for (let y = py; y < py + ph; y += 26) P.rect(mx + 10, y, mw - 20, 2, '#e8f6ff');
+  const ax = mx + Math.floor(mw / 2), ar = Math.floor(mw / 2) - 14;   // arco
+  for (let t = 0; t < 180; t++) { const r = t * Math.PI / 180; P.rect(Math.round(ax - Math.cos(r) * ar), Math.round(py + ph - Math.sin(r) * Math.min(ar, ph - 6)), 3, 3, '#ffffff'); }
+  frame(P, mx + 10, py, mw - 20, ph, '#2e5a8a');
+  for (let i = 0; i < 4; i++) P.rect(mx + 6, by + 2 + i * 4, mw - 12, 2, i & 1 ? '#e6e2da' : '#ffffff');   // escalinata
 }
 
 function liftStation(P, f, X0, Y0, w, h) {
@@ -640,6 +686,7 @@ function sprite(f) {
     case 'reefer': return reeferSprite();
     case 'rowboat': return rowboatSprite(f.c);
     case 'mural': return muralSprite(f.seed);
+    case 'stall': return stallSprite(f.c);
     case 'car': return carSprite(f.c, f.vert);
     case 'flowers': return flowerbed(Math.round(f.w * PXM), Math.round(f.h * PXM), f.seed || 0, f.round !== false);
     default: return null;
@@ -663,7 +710,7 @@ export const VALPO_THEME = {
   shadowTint: [0.66, 0.7, 0.86],
   pad: (f) => (f.type === 'deco' ? (f.d === 'crane' ? 60 : f.d === 'ship' ? 10 : (f.canopy ? f.canopy * 1.6 + 1 : 4)) : f.type === 'building' ? 9 : f.type === 'tower' ? 16 : 2),
   // radio que debe quedar libre de la pista para dibujar un adorno (-1: siempre se dibuja)
-  clearR: (f) => (f.d === 'tree' || f.d === 'palm' ? f.canopy || 3 : f.d === 'crane' || f.d === 'ship' || f.d === 'arch' || f.d === 'mural' || f.d === 'flowers' ? -1 : f.d === 'awning' ? 1 : 1.2),
+  clearR: (f) => (f.d === 'tree' || f.d === 'palm' ? f.canopy || 3 : f.d === 'crane' || f.d === 'ship' || f.d === 'arch' || f.d === 'mural' || f.d === 'flowers' || f.d === 'stall' ? -1 : f.d === 'awning' ? 1 : 1.2),
 };
 
 export class ValpoRenderer extends WorldRenderer {
