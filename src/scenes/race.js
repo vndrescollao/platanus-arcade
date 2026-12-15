@@ -99,8 +99,9 @@ export class RaceScene extends Phaser.Scene {
 
     // Carga: el mapa alrededor de la salida se hornea en pasos de ~12 ms por cuadro (sin congelar la
     // pantalla); la carrera y la cuenta regresiva parten cuando está listo, con un fundido.
+    // (No usar alpha/fade de cámara: deja más cuadros lentos el resto de la carrera.)
     this.loading = true;
-    for (const v of this.views) v.cam.setAlpha(0);
+    for (const v of this.views) v.cam.setVisible(false);
 
     this.scene.launch('hud', { race: this });
     this.scene.bringToTop('hud');
@@ -135,7 +136,7 @@ export class RaceScene extends Phaser.Scene {
       this.render(0); // render() hornea el mapa (8 ms por cuadro mientras falte algo visible)
       if (!this.chunks.urgent && !this.chunks.job) {
         this.loading = false;
-        for (const v of this.views) { v.cam.setAlpha(1); v.cam.fadeIn(250, 0, 0, 0); }
+        for (const v of this.views) v.cam.setVisible(true); // el fundido lo hace el HUD
       }
       return;
     }
