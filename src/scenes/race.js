@@ -10,7 +10,9 @@ import { Track } from '../world/track.js';
 import { ChunkRenderer, prewarmStep } from '../world/render.js';
 import { RaceSim, NO_INPUT } from '../race/sim.js';
 import { vehicleTex } from './boot.js';
-import { sfx, Engine, playMusic, stopMusic, unlockAudio } from '../audio.js';
+import { sfx, Engine, playMusic, stopMusic, unlockAudio, songForCircuit } from '../audio.js';
+import { CIRCUITS } from '../data/circuits.js';
+import { SURF } from '../world/surface.js';
 import { angDiff, clamp, lerp, cssToNum } from '../util.js';
 
 const S = 1 / PXM; // escala de sprites: textura a 6 px/m
@@ -94,7 +96,7 @@ export class RaceScene extends Phaser.Scene {
     this.objSpr = new Map();
 
     // Motor por jugador
-    this.engines = this.humans.map((k, i) => new Engine(nH === 1 ? 0 : i === 0 ? -0.6 : 0.6));
+    this.engines = this.humans.map((k, i) => new Engine(nH === 1 ? 0 : i === 0 ? -0.6 : 0.6, k.build.body, k.build.engine));
     this.pans = nH === 1 ? [0] : [-0.6, 0.6];
 
     // Carga: el mapa alrededor de la salida se hornea en pasos de ~12 ms por cuadro (sin congelar la
@@ -105,7 +107,8 @@ export class RaceScene extends Phaser.Scene {
 
     this.scene.launch('hud', { race: this });
     this.scene.bringToTop('hud');
-    playMusic('race');
+    stopMusic(0.8); // la canción del circuito parte con la largada
+    this.song = songForCircuit(this.circuit.id, CIRCUITS.findIndex((c) => c.id === this.circuit.id));
     this.events.once('shutdown', () => this.cleanup());
     window.__turbo.race = this;
   }
@@ -170,6 +173,7 @@ export class RaceScene extends Phaser.Scene {
 
   finish() {
     this.ending = true;
+    stopMusic(1.6);
     this.time.delayedCall(game.test ? 300 : 2200, () => {
       this.scene.stop('hud');
       this.scene.start('results', { order: this.sim.finishOrder.map((k) => ({
@@ -198,26 +202,39 @@ export class RaceScene extends Phaser.Scene {
       const audible = this.near(k, e.x, e.y);
       switch (e.type) {
         case 'count': sfx.count(); break;
-        case 'go': sfx.go(); break;
+        case 'go': sfx.go(); playMusic(this.song); break;
         case 'boost': case 'boostPad': if (audible) sfx.boost(pan); if (k) this.burst(k, PCOL.flame, 10, -1); break;
         case 'miniturbo': if (audible) sfx.miniturbo(pan, e.lvl); this.burst(k, e.lvl > 1 ? PCOL.spark2 : PCOL.spark1, 12, -1); break;
         case 'box': if (audible) sfx.box(pan); this.burstAt(e.x, e.y, PCOL.spark2, 10); break;
         case 'itemReady': if (k.human) sfx.itemReady(pan); break;
         case 'bump': if (audible) sfx.bump(pan, e.impact); this.burst(k, PCOL.white, 6, 1); break;
-        case 'kartBump': if (this.near(k)) sfx.bump(pan, e.impact); break;
-        case 'hit': if (audible) sfx.hit(pan); break;
+        case 'kartBump': if (this.near(k) || this.near(e.k2)) sfx.kartBump(pan, e.impact); break;
+        case 'hit': this.itemHit(k, e.by && e.by.superT > 0 ? 'vientosur' : 'empanada', pan, audible); break;
+        case 'gullHit': this.itemHit(k, 'gaviota', pan, audible); break;
+        case 'oil': this.itemHit(k, 'aceite', pan, audible); break;
+        case 'cone': this.itemHit(k, 'conos', pan, audible); break;
+        case 'itemHit': this.itemHit(k, e.id, pan, audible); break;
+        case 'itemEnd': if (audible) sfx.item(e.id, 'end', pan); break;
         case 'splash': case 'offtrack': if (audible) sfx.splash(pan); this.burst(k, PCOL.water, 18, 0); break;
         case 'splashSmall': this.burstAt(e.x, e.y, PCOL.water, 8); break;
-        case 'jump': if (audible) sfx.jump(pan); break;
+        case 'jump': if (audible) sfx.jump(pan, e.mega); break;
         case 'glide': if (audible) sfx.glide(pan); break;
-        case 'land': if (audible) sfx.land(pan); this.burst(k, PCOL.smoke, 6, 0); break;
+        case 'land': if (audible) sfx.land(pan, e.hard); this.burst(k, PCOL.smoke, 6, 0); break;
         case 'use': this.onUse(e, pan, audible); break;
-        case 'shield': if (audible) sfx.shield(pan); break;
+        case 'shield': this.itemHit(k, 'paraguas', pan, audible); break;
+        case 'respawn': if (k && k.human) sfx.respawn(pan); break;
         case 'repair': if (audible) sfx.repair(pan); this.burst(k, PCOL.lime, 14, 0); break;
-        case 'inked': if (k.human) sfx.ink(this.panFor(k)); break;
-        case 'clouded': if (k.human) sfx.rain(this.panFor(k)); break;
-        case 'stolen': if (k.human || (e.by && e.by.human)) sfx.steal(pan); break;
-        case 'coneHit': case 'ricochet': this.burstAt(e.x, e.y, PCOL.flame, 6); break;
+        case 'inked': if (k.human) this.itemHit(k, 'jibia', pan, true); break;
+        case 'clouded': if (k.human) this.itemHit(k, 'nube', pan, true); break;
+        case 'stolen': if (k.human) this.itemHit(k, 'iman', pan, true); else if (e.by && e.by.human) sfx.itemReady(this.panFor(e.by)); break;
+        case 'coneHit': this.burstAt(e.x, e.y, PCOL.flame, 6); break;
+        case 'ricochet': if (this.near(null, e.x, e.y)) sfx.item('empanada', 'bounce', 0); this.burstAt(e.x, e.y, PCOL.flame, 6); break;
+        case 'smash': if (this.near(null, e.x, e.y)) sfx.smash(0, e.kind); break;
+        case 'carHit': if (audible) sfx.carHit(pan, e.impact, e.kind); break;
+        case 'honk': if (this.near(null, e.x, e.y)) sfx.honk(0); break;
+        case 'pedHit': if (audible) sfx.pedHit(pan); break;
+        case 'pedDodge': if (this.near(null, e.x, e.y)) sfx.pedDodge(0); break;
+        case 'shortcut': if (k && k.human) sfx.shortcut(pan); break;
         case 'wrecked': if (audible) sfx.wrecked(pan); this.burst(k, PCOL.smoke, 20, 0); break;
         case 'lap': if (k.human) (e.final ? sfx.finalLap : sfx.lap)(pan); break;
         case 'finish': if (k.human) sfx.finish(); break;
@@ -230,15 +247,19 @@ export class RaceScene extends Phaser.Scene {
   }
 
   onUse(e, pan, audible) {
-    const id = e.id;
     if (!audible) return;
-    if (id === 'empanada') sfx.shoot(pan);
-    else if (id === 'gaviota') sfx.gull(pan);
-    else if (id === 'aceite' || id === 'conos') sfx.drop(pan);
-    else if (id === 'paraguas') sfx.shield(pan);
-    else if (id === 'sopaipilla' || id === 'sopaipilla3' || id === 'vientosur') sfx.boost(pan);
-    else if (id === 'iman') sfx.steal(pan);
+    sfx.item(e.id, 'use', pan, e.k ? e.k.uses + 1 : 1);
   }
+
+  // Sonido de impacto de un comodín (una vez por corredor aunque lleguen dos eventos juntos).
+  itemHit(k, id, pan, audible) {
+    if (!audible || !k) return;
+    const now = this.time.now;
+    if (k.sfxHitAt && now - k.sfxHitAt < 150) return;
+    k.sfxHitAt = now;
+    sfx.item(id, 'hit', pan);
+  }
+
 
   // ---------- Partículas simples (rectángulos de 1 px de mundo/3) ----------
   burst(k, color, n, dir) {
@@ -388,9 +409,9 @@ export class RaceScene extends Phaser.Scene {
 
     // Motores
     this.humans.forEach((k, i) => {
-      const sp01 = clamp(Math.hypot(k.vx, k.vy) / 45, 0, 1);
       const c = inputs[i];
-      this.engines[i].set(sp01, Math.max(0, c.throttle), !this.paused && k.fallT <= 0);
+      const sp = SURF[this.track.surf(k.x, k.y)];
+      this.engines[i].update(k, Math.max(0, c.throttle), !this.paused && k.fallT <= 0 && !this.loading, !!(sp && sp.off), dt);
     });
   }
 
