@@ -3,41 +3,41 @@ export const STAT_KEYS = ['speed', 'accel', 'handling', 'weight', 'offroad', 'du
 export const STAT_NAMES = { speed: 'VELOCIDAD', accel: 'ACELERACIÓN', handling: 'MANEJO', weight: 'PESO', offroad: 'TODOTERRENO', durability: 'RESISTENCIA' };
 
 export const BODIES = [
-  { id: 'kart', name: 'KART', len: 2.5, wid: 1.6, base: { speed: 5, accel: 7, handling: 8, weight: 3, offroad: 5, durability: 4 } },
+  { id: 'kart', name: 'CHISPA', len: 2.5, wid: 1.6, base: { speed: 5, accel: 7, handling: 8, weight: 3, offroad: 5, durability: 4 } },
   {
     id: 'tata', name: 'TATAMÓVIL', len: 3.7, wid: 1.7, base: { speed: 6, accel: 5, handling: 6, weight: 5, offroad: 5, durability: 9 },
     cert: 'CERTIFICADO TATA-02',
   },
-  { id: 'sedan', name: 'SEDÁN', len: 4.4, wid: 1.8, base: { speed: 8, accel: 4, handling: 5, weight: 6, offroad: 3, durability: 6 } },
-  { id: 'hatch', name: 'HATCHBACK', len: 3.6, wid: 1.7, base: { speed: 6, accel: 7, handling: 7, weight: 4, offroad: 4, durability: 5 } },
-  { id: 'micro', name: 'MICRO', len: 7.2, wid: 2.4, base: { speed: 5, accel: 3, handling: 3, weight: 10, offroad: 6, durability: 10 } },
-  { id: 'moto', name: 'MOTO', len: 2.2, wid: 0.9, base: { speed: 8, accel: 9, handling: 8, weight: 1, offroad: 4, durability: 2 } },
-  { id: 'pickup', name: 'PICKUP', len: 4.6, wid: 1.9, base: { speed: 6, accel: 4, handling: 4, weight: 8, offroad: 10, durability: 8 } },
+  { id: 'sedan', name: 'COMETA', len: 4.4, wid: 1.8, base: { speed: 8, accel: 4, handling: 5, weight: 6, offroad: 3, durability: 6 } },
+  { id: 'hatch', name: 'PULGA', len: 3.6, wid: 1.7, base: { speed: 6, accel: 7, handling: 7, weight: 4, offroad: 4, durability: 5 } },
+  { id: 'micro', name: 'MICRO LOTA', len: 7.2, wid: 2.4, base: { speed: 5, accel: 3, handling: 3, weight: 10, offroad: 6, durability: 10 } },
+  { id: 'moto', name: 'RAYO', len: 2.2, wid: 0.9, base: { speed: 8, accel: 9, handling: 8, weight: 1, offroad: 4, durability: 2 } },
+  { id: 'pickup', name: 'TORO', len: 4.6, wid: 1.9, base: { speed: 6, accel: 4, handling: 4, weight: 8, offroad: 10, durability: 8 } },
 ];
 
 export const PARTS = {
   engine: [
-    { id: 'bencina', name: 'ESTÁNDAR', mod: {} },
-    { id: 'electrico', name: 'ELÉCTRICO', mod: { accel: 2, speed: -1 } },
-    { id: 'v8', name: 'V8', mod: { speed: 2, accel: -1, weight: 1 } },
-    { id: 'turbo', name: 'TURBO', mod: { speed: 1, accel: 1, durability: -1 } },
+    { id: 'bencina', name: 'SERIE', mod: {} },
+    { id: 'electrico', name: 'VOLTIO', mod: { accel: 2, speed: -1 } },
+    { id: 'v8', name: 'TRUENO V8', mod: { speed: 2, accel: -1, weight: 1 } },
+    { id: 'turbo', name: 'SOPLADOR', mod: { speed: 1, accel: 1, durability: -1 } },
   ],
   wheels: [
-    { id: 'calle', name: 'CALLE', mod: {} },
-    { id: 'tierra', name: 'TODOTERRENO', mod: { offroad: 3, speed: -1 } },
+    { id: 'calle', name: 'ASFALTO', mod: {} },
+    { id: 'tierra', name: 'BARRO', mod: { offroad: 3, speed: -1 } },
     { id: 'slick', name: 'SLICK', mod: { speed: 1, handling: 1, offroad: -2 } },
-    { id: 'mini', name: 'PEQUEÑAS', mod: { accel: 1, handling: 1, speed: -1 } },
+    { id: 'mini', name: 'RULEMÁN', mod: { accel: 1, handling: 1, speed: -1 } },
   ],
   spoiler: [
-    { id: 'bajo', name: 'BAJO', mod: {} },
-    { id: 'none', name: 'SIN ALERÓN', mod: { speed: 1, handling: -1 } },
-    { id: 'alto', name: 'ALTO', mod: { handling: 2, speed: -1 } },
+    { id: 'bajo', name: 'ALETA', mod: {} },
+    { id: 'none', name: 'PELADO', mod: { speed: 1, handling: -1 } },
+    { id: 'alto', name: 'ALERÓN GT', mod: { handling: 2, speed: -1 } },
   ],
   glider: [
-    { id: 'lona', name: 'CLÁSICO', sink: 2.4, steer: 1.0, speed: 0.9 },
+    { id: 'lona', name: 'LONA', sink: 2.4, steer: 1.0, speed: 0.9 },
     { id: 'delta', name: 'DELTA', sink: 3.0, steer: 0.9, speed: 1.02 },
     { id: 'globo', name: 'GLOBO', sink: 1.6, steer: 0.75, speed: 0.8 },
-    { id: 'gaviota', name: 'ÁGIL', sink: 2.3, steer: 1.35, speed: 0.9 },
+    { id: 'gaviota', name: 'GAVIOTA', sink: 2.3, steer: 1.35, speed: 0.9 },
   ],
   color: ['#e1ff00', '#ff6ec7', '#3a7bff', '#5ef0ff', '#ff5a4e', '#ffb02e', '#c9a2ff', '#f7ffd8', '#2bd67b', '#1d1d1d'],
   decal: [
@@ -58,11 +58,16 @@ export function defaultBuild(charId) {
     andres: { body: 'tata', color: '#3a7bff', decal: 'stripes' },
     konstanza: { body: 'hatch', color: '#ff6ec7', decal: 'flowers' },
     poker: { body: 'kart', color: '#ffb02e', decal: 'stars' },
-    caracol: { body: 'pickup', color: '#2bd67b', decal: 'none' },
-    lobo: { body: 'sedan', color: '#5ef0ff', decal: 'stripes' },
-    gabi: { body: 'moto', color: '#f7ffd8', decal: 'checker' },
-    campanil: { body: 'micro', color: '#ffb02e', decal: 'stripes' },
-    jibia: { body: 'kart', color: '#c9a2ff', decal: 'flames' },
+    pincoya: { body: 'moto', color: '#5ef0ff', decal: 'stars' },
+    camahueto: { body: 'pickup', color: '#ffb02e', decal: 'none' },
+    trentren: { body: 'micro', color: '#2bd67b', decal: 'stripes' },
+    alicia: { body: 'hatch', color: '#ff5a4e', decal: 'checker' },
+    cheshire: { body: 'kart', color: '#e1ff00', decal: 'stripes' },
+    holmes: { body: 'tata', color: '#f7ffd8', decal: 'checker' },
+    dracula: { body: 'sedan', color: '#1d1d1d', decal: 'none' },
+    pinocho: { body: 'kart', color: '#3a7bff', decal: 'flowers' },
+    robin: { body: 'moto', color: '#2bd67b', decal: 'none' },
+    caperucita: { body: 'hatch', color: '#ff5a4e', decal: 'flowers' },
   };
   const p = presets[charId] || presets.andres;
   return { body: p.body, engine: 'bencina', wheels: 'calle', spoiler: 'bajo', glider: 'lona', color: p.color, decal: p.decal };

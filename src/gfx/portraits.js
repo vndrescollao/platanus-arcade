@@ -2,16 +2,17 @@
 // Todos comparten la misma construcción (cara, ojos, luz desde arriba a la izquierda, contorno
 // cálido) para que el elenco se vea coherente.
 import { PX } from './pixel.js';
+import { CLASICOS } from './portraits-clasicos.js';
 
 export const POR = 48;
-const OUT = '#26150f'; // contorno cálido (no negro puro)
+export const OUT = '#26150f'; // contorno cálido (no negro puro)
 
-const SKIN_A = { o: '#7a4334', d: '#b9765a', b: '#e2a784', l: '#f5cba8' };
-const SKIN_K = { o: '#80493b', d: '#c98a6c', b: '#eeb898', l: '#fbdcc3' };
-const BLUSH = '#f08c8c';
+export const SKIN_A = { o: '#7a4334', d: '#b9765a', b: '#e2a784', l: '#f5cba8' };
+export const SKIN_K = { o: '#80493b', d: '#c98a6c', b: '#eeb898', l: '#fbdcc3' };
+export const BLUSH = '#f08c8c';
 
 // Ojo grande (5x6) con brillo. iris: [oscuro, claro]
-function eye(px, x, y, iris, lash = false, flip = false) {
+export function eye(px, x, y, iris, lash = false, flip = false) {
   const rows = [
     '.kkk.',
     'kWWik',
@@ -25,7 +26,7 @@ function eye(px, x, y, iris, lash = false, flip = false) {
 }
 
 // Cara humana base: cabeza, orejas, cuello y hombros con polera.
-function humanBase(px, skin, shirt) {
+export function humanBase(px, skin, shirt) {
   // Hombros y polera
   px.ellipse(24, 52, 18, 13, shirt[1]);
   px.ellipse(21, 50, 12, 9, shirt[2]);
@@ -53,12 +54,12 @@ function humanBase(px, skin, shirt) {
   px.set(14, 26, skin.l); px.set(15, 26, skin.l); px.set(14, 27, skin.l);
 }
 
-function blush(px, y = 29) {
+export function blush(px, y = 29) {
   for (const x of [13, 14, 15]) px.set(x, y, BLUSH);
   for (const x of [32, 33, 34]) px.set(x, y, BLUSH);
 }
 
-function smile(px, skin, y = 30, open = true, braces = false) {
+export function smile(px, skin, y = 30, open = true, braces = false) {
   if (open) {
     px.tpl(21, y, [
       'k....k',
@@ -73,14 +74,14 @@ function smile(px, skin, y = 30, open = true, braces = false) {
 }
 
 // Pelo superior: elipse limitada por un borde inferior por columna (flequillo).
-function capHair(px, c, cx, cy, rx, ry, bottom) {
+export function capHair(px, c, cx, cy, rx, ry, bottom) {
   for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
     const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
     if (dx * dx + dy * dy <= 1 && y <= bottom(x)) px.set(x, y, c);
   }
 }
 
-function shadeHair(px, base, dark, x0 = 30) {
+export function shadeHair(px, base, dark, x0 = 30) {
   for (let y = 0; y < POR; y++) for (let x = x0; x < POR; x++) if (px.get(x, y) === base && !px.get(x + 2, y)) px.set(x, y, dark);
 }
 
@@ -219,146 +220,5 @@ function poker() {
   return px;
 }
 
-function caracol() {
-  const px = new PX(POR, POR);
-  const B = { d: '#4c9a3a', b: '#8fd65a', l: '#c4f08a' };
-  // Concha en espiral (detrás, a la derecha)
-  px.ellipse(31, 26, 14, 14, '#c07a32');
-  px.ellipse(29, 24, 11, 11, '#e09a46');
-  px.ellipse(33, 29, 7, 7, '#c07a32');
-  px.ellipse(32, 28, 4.5, 4.5, '#f0b866');
-  px.ellipse(33, 28, 2, 2, '#c07a32');
-  for (const [x, y] of [[23, 15], [24, 14], [25, 14], [26, 13], [27, 13]]) px.set(x, y, '#ffd48a');
-  // Cuerpo
-  px.ellipse(18, 46, 16, 8, B.b);
-  px.ellipse(14, 46, 8, 4, B.l);
-  // Cabeza
-  px.ellipse(18, 28, 11, 11, B.b);
-  px.ellipse(18, 34, 9, 8, B.b);
-  for (let y = 16; y < 44; y++) for (let x = 20; x < 30; x++) if (px.get(x, y) === B.b && px.get(x + 1, y) !== B.b) px.set(x, y, B.d);
-  // Antenas
-  px.line(13, 18, 10, 8, B.d); px.line(22, 18, 24, 8, B.d);
-  px.ellipse(10, 7, 2, 2, B.b); px.ellipse(24, 7, 2, 2, B.b); px.set(9, 6, B.l); px.set(23, 6, B.l);
-  eye(px, 10, 25, ['#1f3a14', '#4c7a2a']);
-  eye(px, 20, 25, ['#1f3a14', '#4c7a2a'], false, true);
-  for (const x of [8, 9, 10]) px.set(x, 32, BLUSH);
-  for (const x of [24, 25, 26]) px.set(x, 32, BLUSH);
-  px.tpl(15, 33, ['k...k', '.kkk.'], { k: '#2a4a1a' });
-  px.outline(OUT);
-  return px;
-}
-
-function lobo() {
-  const px = new PX(POR, POR);
-  const B = { d: '#5f5752', b: '#8f857c', l: '#b9afa4', c: '#d8cfc2' };
-  px.ellipse(24, 52, 17, 13, B.b);
-  px.ellipse(20, 50, 8, 7, B.l);
-  px.ellipse(24, 24, 13, 13, B.b);
-  px.ellipse(24, 30, 12, 9, B.b);
-  for (let y = 10; y < 40; y++) for (let x = 28; x < 38; x++) if (px.get(x, y) === B.b && px.get(x + 2, y) !== B.b) px.set(x, y, B.d);
-  px.ellipse(19, 17, 4, 3, B.l);
-  // Orejitas
-  px.set(12, 17, B.d); px.set(11, 18, B.d); px.set(36, 17, B.d); px.set(37, 18, B.d);
-  // Gorro de marinero
-  px.ellipse(24, 11, 10, 3.5, '#f7ffd8');
-  px.rect(15, 11, 19, 3, '#2f5fd6');
-  px.set(24, 7, '#ff6ec7'); px.set(23, 7, '#ff6ec7'); px.set(25, 7, '#ff6ec7');
-  // Hocico
-  px.ellipse(24, 31, 7, 4.5, B.c);
-  eye(px, 14, 21, ['#140c0a', '#3a2a24']);
-  eye(px, 29, 21, ['#140c0a', '#3a2a24'], false, true);
-  blush(px, 28);
-  px.tpl(21, 27, ['.kkkk.', 'kkWkkk', '.kkkk.'], { k: '#1b1210', W: '#6a5a55' });
-  px.tpl(20, 31, ['k...k...k', '.kkk.kkk.'], { k: '#4a3a34' });
-  // Bigotes
-  for (const [x, y] of [[18, 31], [16, 30], [30, 31], [32, 30], [17, 33], [31, 33]]) px.set(x, y, B.d);
-  px.outline(OUT);
-  return px;
-}
-
-function gaviota() {
-  const px = new PX(POR, POR);
-  const B = { d: '#b8bcb0', b: '#f4f4ee', l: '#ffffff' };
-  // Alas grises
-  px.ellipse(8, 40, 7, 10, '#8f98a2'); px.ellipse(40, 40, 7, 10, '#77808a');
-  px.rect(3, 44, 4, 3, '#2a2d33'); px.rect(41, 44, 4, 3, '#2a2d33');
-  px.ellipse(24, 46, 14, 10, B.b);
-  px.ellipse(24, 24, 13, 13, B.b);
-  px.ellipse(24, 32, 11, 9, B.b);
-  for (let y = 10; y < 46; y++) for (let x = 28; x < 39; x++) if (px.get(x, y) === B.b && px.get(x + 2, y) !== B.b) px.set(x, y, B.d);
-  // Copete
-  px.set(22, 10, B.b); px.set(23, 9, B.b); px.set(24, 8, B.b); px.set(25, 9, B.b); px.set(24, 9, B.b);
-  eye(px, 14, 20, ['#1b1d22', '#4a5260']);
-  eye(px, 29, 20, ['#1b1d22', '#4a5260'], false, true);
-  blush(px, 27);
-  // Pico naranja con punto rojo
-  px.tpl(19, 26, ['.ooooooo..', 'oOOOOOOOo.', '.ooooooooo', '..ooooRo..'], { o: '#e88a1a', O: '#ffc04a', R: '#e2414a' });
-  // Bufanda
-  px.rect(14, 37, 20, 3, '#ffb02e');
-  px.rect(28, 40, 3, 5, '#ffb02e');
-  px.set(15, 38, '#ff6ec7'); px.set(19, 38, '#ff6ec7'); px.set(23, 38, '#ff6ec7'); px.set(27, 38, '#ff6ec7'); px.set(31, 38, '#ff6ec7');
-  px.outline(OUT);
-  return px;
-}
-
-function robot() {
-  const px = new PX(POR, POR);
-  const M = { d: '#a8967a', b: '#e6dcc4', l: '#fff6dc' };
-  // Cuerpo con reloj (guiño al Campanil)
-  px.rect(10, 40, 28, 8, M.b);
-  px.rect(10, 44, 28, 4, M.d);
-  px.ellipse(24, 43, 3.5, 3.5, '#f7ffd8'); px.set(24, 42, '#1b1d22'); px.set(24, 41, '#1b1d22'); px.set(25, 43, '#1b1d22');
-  px.rect(21, 36, 6, 4, '#7a7f88');
-  // Antena
-  px.rect(23, 4, 2, 5, '#7a7f88');
-  px.ellipse(24, 4, 2.5, 2.5, '#ff6ec7'); px.set(23, 3, '#ffc0e6');
-  // Cabeza redondeada
-  px.rect(9, 9, 30, 27, M.b);
-  for (const [x, y] of [[9, 9], [10, 9], [9, 10], [38, 9], [37, 9], [38, 10], [9, 35], [9, 34], [10, 35], [38, 35], [38, 34], [37, 35]]) px.set(x, y, null);
-  px.rect(34, 10, 4, 25, M.d); px.rect(10, 31, 28, 4, M.d);
-  px.rect(11, 10, 20, 2, M.l);
-  // Pantalla de cara
-  px.rect(12, 14, 24, 16, '#1d2a3a');
-  px.rect(13, 15, 22, 14, '#24384d');
-  const E = (x) => px.tpl(x, 17, ['.cc.', 'cWcc', 'cccc', '.cc.'], { c: '#5ef0ff', W: '#ffffff' });
-  E(16); E(28);
-  px.tpl(20, 24, ['c......c', '.cccccc.'], { c: '#5ef0ff' });
-  for (const x of [14, 15]) px.set(x, 23, '#ff8fd2');
-  for (const x of [32, 33]) px.set(x, 23, '#ff8fd2');
-  // Orejas-tornillo
-  px.rect(6, 19, 3, 6, '#7a7f88'); px.rect(39, 19, 3, 6, '#7a7f88');
-  px.outline(OUT);
-  return px;
-}
-
-function jibia() {
-  const px = new PX(POR, POR);
-  const B = { d: '#c0506e', b: '#ee8aa4', l: '#ffc2d2' };
-  // Tentáculos rizados
-  const tent = (x0, dir) => {
-    for (let i = 0; i < 12; i++) {
-      const x = x0 + Math.round(Math.sin(i * 0.6) * 2 * dir), y = 34 + i;
-      px.rect(x - 1, y, 3, 1, B.b); px.set(x + 1, y, B.d);
-    }
-  };
-  [11, 17, 24, 31, 37].forEach((x, i) => tent(x, i % 2 ? 1 : -1));
-  // Manto
-  px.ellipse(24, 20, 14, 16, B.b);
-  px.ellipse(24, 6, 8, 6, B.b);
-  px.ellipse(24, 30, 15, 8, B.b);
-  // Aletas
-  px.ellipse(9, 10, 4, 6, B.d); px.ellipse(39, 10, 4, 6, B.d);
-  for (let y = 0; y < 40; y++) for (let x = 28; x < 40; x++) if (px.get(x, y) === B.b && px.get(x + 2, y) !== B.b) px.set(x, y, B.d);
-  // Manchas
-  for (const [x, y] of [[18, 8], [19, 8], [27, 12], [28, 12], [16, 15], [22, 4], [23, 4]]) px.set(x, y, B.l);
-  for (const [x, y] of [[30, 6], [31, 7], [20, 13]]) px.set(x, y, B.d);
-  eye(px, 14, 23, ['#2a0f1e', '#6a2a4a'], true);
-  eye(px, 29, 23, ['#2a0f1e', '#6a2a4a'], true, true);
-  blush(px, 30);
-  px.tpl(21, 31, ['k....k', '.kkkk.'], { k: '#6a1f38' });
-  px.outline(OUT);
-  return px;
-}
-
-const PORTRAITS = { andres, konstanza, poker, caracol, lobo, gabi: gaviota, campanil: robot, jibia };
+const PORTRAITS = { andres, konstanza, poker, ...CLASICOS };
 export function portrait48(id) { return (PORTRAITS[id] || andres)(); }

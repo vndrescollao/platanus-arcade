@@ -1,11 +1,12 @@
 // HUD por jugador (posición, vuelta, tiempo, comodín, vida), minimapa, cuenta regresiva y pausa.
 import Phaser from 'phaser';
 import { W, H, PAL } from '../config.js';
+import { C, CSS, PLAYER, lacePanel, rosette, ribbon } from '../theme.js';
 import { game } from '../state.js';
 import { inputs } from '../input.js';
 import { ITEMS, ITEM_IDS } from '../data/items.js';
 import { worldFor, overviewOf } from '../world/worlds.js';
-import { txt, setTxt, panel } from '../ui.js';
+import { txt, setTxt, moveTxt } from '../ui.js';
 import { sfx } from '../audio.js';
 import { fmtTime, cssToNum, clamp } from '../util.js';
 
@@ -19,22 +20,36 @@ export class HudScene extends Phaser.Scene {
     const nH = race.humans.length;
     this.msgs = [];
     // Telón de carga: negro mientras se hornea el mapa de la salida; luego se desvanece.
-    this.cover = this.add.rectangle(0, 0, W, H, 0x0b0f03).setOrigin(0, 0).setDepth(1000);
+    this.cover = this.add.container(0, 0).setDepth(1000);
+    this.cover.add(this.add.rectangle(0, 0, W, H, C.blush).setOrigin(0, 0));
+    this.cover.add(this.add.image(W / 2, H / 2, 'th-logo').setScale(3));
     this.views = race.humans.map((k, i) => {
       const vx = nH === 1 ? 0 : i * (W / 2 + 1);
       const vw = nH === 1 ? W : W / 2 - 1;
       const g = this.add.graphics();
-      const v = { k, vx, vw, g };
-      v.pos = txt(this, vx + 10, 8, '8', PAL.lime, 4);
-      v.of = txt(this, vx + 10, 8, '/8', PAL.slate, 1);
-      v.lap = txt(this, vx + 10, 44, '', PAL.white, 1);
-      v.time = txt(this, vx + 10, 55, '', PAL.slate, 1);
-      v.itemBox = { x: vx + vw - 46, y: 8 };
-      v.icon = this.add.image(v.itemBox.x + 19, v.itemBox.y + 19, 'ico-sopaipilla').setScale(2).setVisible(false);
-      v.uses = txt(this, v.itemBox.x + 36, v.itemBox.y + 30, '', PAL.white, 1, 1, 0);
-      v.speed = nH === 1 ? txt(this, vx + vw - 10, H - 12, '', PAL.white, 1, 1, 0) : txt(this, i === 0 ? vx + 10 : vx + vw - 10, H - 12, '', PAL.white, 1, i === 0 ? 0 : 1, 0);
-      v.msg = txt(this, vx + vw / 2, 112, '', PAL.lime, 2, 0.5, 0.5);
-      v.big = txt(this, vx + vw / 2, H / 2 - 40, '', PAL.lime, 7, 0.5, 0.5);
+      const pl = PLAYER[k.pIdx || i] || PLAYER[0];
+      const v = { k, vx, vw, g, pl };
+      const ringCss = (k.pIdx || i) === 1 ? CSS.violet : CSS.rose;
+      rosette(this, vx + 36, 4, 24, { ring: ringCss, tailC: (k.pIdx || i) === 1 ? CSS.violetD : CSS.berry });
+      v.pos = txt(this, vx + 36, 29, '8', C.berry, 3, 0.5, 0.5);
+      v.of = txt(this, vx + 36, 44, '/8', C.ink, 1, 0.5, 0.5);
+      lacePanel(this, vx + 76, 10, 100, 28);
+      v.lap = txt(this, vx + 82, 15, '', C.ink, 2);
+      v.time = txt(this, vx + 82, 30, '', C.berry, 1);
+      v.hearts = [0, 1, 2, 3, 4].map((h) => this.add.image(vx + 76 + h * 12, 46, 'th-heart').setOrigin(0, 0).setVisible(false));
+      v.itemBox = { x: vx + vw - 34, y: 4 };
+      rosette(this, v.itemBox.x, v.itemBox.y, 24, { ring: CSS.pink, tail: false });
+      v.icon = this.add.image(v.itemBox.x, v.itemBox.y + 28, 'ico-sopaipilla').setScale(2).setVisible(false);
+      v.uses = txt(this, v.itemBox.x + 18, v.itemBox.y + 46, '', C.berry, 1, 1, 0);
+      const spRight = nH === 1 || i === 1;
+      const spx = spRight ? vx + vw - 84 : vx + 8;
+      lacePanel(this, spx, H - 30, 76, 22);
+      v.speed = txt(this, spx + 44, H - 19, '', C.berry, 2, 1, 0.5);
+      v.kmh = txt(this, spx + 48, H - 17, 'KM/H', C.ink, 1, 0, 0.5);
+      v.msgBg = this.add.image(vx + vw / 2, 100, 'dot').setVisible(false);
+      v.msg = txt(this, vx + vw / 2, 112, '', C.white, 2, 0.5, 0.5);
+      v.bigSh = txt(this, vx + vw / 2 + 3, H / 2 - 37, '', C.berry, 7, 0.5, 0.5);
+      v.big = txt(this, vx + vw / 2, H / 2 - 40, '', C.rose, 7, 0.5, 0.5);
       v.msgT = 0;
       v.blots = [];
       for (let b = 0; b < 9; b++) v.blots.push({ x: vx + 30 + Math.random() * (vw - 60), y: 40 + Math.random() * (H - 80), r: 18 + Math.random() * 34 });
@@ -44,7 +59,7 @@ export class HudScene extends Phaser.Scene {
     });
     if (nH === 2) {
       const d = this.add.graphics();
-      d.fillStyle(PAL.bg, 1).fillRect(W / 2 - 1, 0, 2, H);
+      d.fillStyle(C.berry, 1).fillRect(W / 2 - 1, 0, 2, H);
     }
 
     // Minimapa
@@ -68,27 +83,26 @@ export class HudScene extends Phaser.Scene {
           }
         }
       };
-      for (const s of t.shortcuts) line(s.p, '#ff6ec7', false);
-      line(t.pts, '#e1ff00', true);
+      for (const s of t.shortcuts) line(s.p, CSS.violet, false);
+      line(t.pts, CSS.rose, true);
       this.textures.addCanvas(key, cv);
     }
-    const mx = nH === 1 ? 8 : Math.round(W / 2 - this.mini.w / 2);
-    const my = H - this.mini.h - 8;
+    const mx = nH === 1 ? 12 : Math.round(W / 2 - this.mini.w / 2);
+    const my = H - this.mini.h - 12;
     this.mini.x = mx; this.mini.y = my;
-    const mg = this.add.graphics();
-    panel(mg, mx - 2, my - 2, this.mini.w + 4, this.mini.h + 4, PAL.bg, PAL.frame);
+    lacePanel(this, mx - 3, my - 3, this.mini.w + 6, this.mini.h + 6);
     this.add.image(mx, my, key).setOrigin(0, 0).setAlpha(0.92);
     this.dots = this.add.graphics();
 
     // Pausa
     this.pauseLayer = this.add.container(0, 0).setDepth(50).setVisible(false);
-    const pg = this.add.graphics();
-    pg.fillStyle(0x0b0f03, 0.78).fillRect(0, 0, W, H);
-    panel(pg, W / 2 - 90, H / 2 - 62, 180, 124, PAL.panel, PAL.lime);
-    this.pauseLayer.add(pg);
-    this.pauseLayer.add(txt(this, W / 2, H / 2 - 44, 'PAUSA', PAL.lime, 2, 0.5, 0.5));
+    this.pauseLayer.add(this.add.rectangle(0, 0, W, H, C.blush, 0.72).setOrigin(0, 0));
+    for (const o of lacePanel(this, W / 2 - 96, H / 2 - 70, 192, 140)) this.pauseLayer.add(o);
+    this.pauseLayer.add(txt(this, W / 2, H / 2 - 48, 'PAUSA', C.berry, 3, 0.5, 0.5));
+    this.pauseBand = ribbon(this, W / 2, 0, 150, 20);
+    this.pauseLayer.add(this.pauseBand);
     this.pauseOpts = ['CONTINUAR', 'REINICIAR', 'SALIR'].map((s, i) => {
-      const o = txt(this, W / 2, H / 2 - 8 + i * 20, s, PAL.white, 1, 0.5, 0.5);
+      const o = txt(this, W / 2, H / 2 - 8 + i * 26, s, C.ink, 2, 0.5, 0.5);
       this.pauseLayer.add(o);
       return o;
     });
@@ -98,20 +112,33 @@ export class HudScene extends Phaser.Scene {
 
   onEvent(e) {
     const v = this.views.find((x) => x.k === e.k);
-    if (e.type === 'go') for (const w of this.views) this.flashBig(w, '¡YA!', PAL.lime, 0.9);
-    else if (e.type === 'count') for (const w of this.views) this.flashBig(w, String(e.n), PAL.white, 0.9);
+    if (e.type === 'go') for (const w of this.views) this.flashBig(w, '¡YA!', C.rose, 0.9);
+    else if (e.type === 'count') for (const w of this.views) this.flashBig(w, String(e.n), C.rose, 0.9);
     if (!v) return;
     if (e.type === 'lap' && e.final) this.say(v, 'VUELTA FINAL', PAL.pink);
-    else if (e.type === 'finish') this.flashBig(v, e.place + 'º', PAL.lime, 99);
+    else if (e.type === 'lap') this.say(v, 'VUELTA ' + e.lap, PAL.white);
+    else if (e.type === 'miniturbo' && e.lvl === 3) this.say(v, 'ULTRA TURBO', PAL.white, 0.9);
+    else if (e.type === 'trick') this.say(v, 'PIRUETA', PAL.white, 0.9);
+    else if (e.type === 'finish') this.flashBig(v, e.place + 'º', C.rose, 99);
     else if (e.type === 'stall') this.say(v, 'MOTOR AHOGADO', PAL.red);
     else if (e.type === 'boost' && this.race.sim.raceTime < 1.5) this.say(v, 'SALIDA TURBO', PAL.cyan);
     else if (e.type === 'wrecked') this.say(v, 'VEHÍCULO DAÑADO', PAL.red);
     else if (e.type === 'stolen') this.say(v, 'TE ROBARON', PAL.pink);
     else if (e.type === 'repair') this.say(v, 'REPARADO', PAL.lime);
+    else if (e.type === 'pedHit' && e.penalty) this.say(v, '+' + e.penalty + ' S', PAL.pink);
   }
 
-  say(v, s, color, dur = 1.6) { setTxt(v.msg, s).setTint(color); v.msgT = dur; }
-  flashBig(v, s, color, dur) { setTxt(v.big, s).setTint(color); v.bigT = dur; }
+  // Aviso en una cinta; los avisos de problema van en cinta morada.
+  say(v, s, color, dur = 1.6) {
+    setTxt(v.msg, s).setTint(C.white);
+    const bad = color === PAL.red;
+    const w = Math.ceil((v.msg.width + 24) / 20) * 20;
+    v.msgBg.destroy();
+    v.msgBg = ribbon(this, v.vx + v.vw / 2, 112 - 11, w, 22, bad ? { fill: CSS.violet, dark: CSS.violetD } : {}).setDepth(-1);
+    v.msg.setDepth(1);
+    v.msgT = dur;
+  }
+  flashBig(v, s, color, dur) { setTxt(v.big, s).setTint(color); setTxt(v.bigSh, s); v.bigT = dur; }
 
   update(time, deltaMs) {
     const dt = deltaMs / 1000;
@@ -142,7 +169,8 @@ export class HudScene extends Phaser.Scene {
         else if (this.pauseSel === 1) { race.scene.restart(); this.scene.stop(); return; }
         else { game.cup = null; this.scene.stop(); race.scene.start('title'); return; }
       }
-      this.pauseOpts.forEach((o, i) => o.setTint(i === this.pauseSel ? PAL.lime : PAL.slate).setText((i === this.pauseSel ? '▶ ' : '') + ['CONTINUAR', 'REINICIAR', 'SALIR'][i]));
+      this.pauseBand.setY(H / 2 - 8 + this.pauseSel * 26 - 12);
+      this.pauseOpts.forEach((o, i) => o.setTint(i === this.pauseSel ? C.white : C.ink));
       return;
     } else if (startP >= 0 && sim.phase !== 'done') { this.setPause(true); return; }
 
@@ -163,27 +191,27 @@ export class HudScene extends Phaser.Scene {
     const g = v.g;
     g.clear();
     const n = sim.karts.length;
-    setTxt(v.pos, String(k.rank)).setTint(k.rank === 1 ? PAL.lime : k.rank <= 3 ? PAL.white : PAL.slate);
-    v.of.setPosition(v.pos.x + v.pos.width + 3, 8 + 20);
+    // Cambio de puesto: el número rebota (verde si subes, morado si bajas).
+    if (v.lastRank !== undefined && v.lastRank !== k.rank && sim.phase !== 'countdown') {
+      v.rankPop = 0.35; v.rankUp = k.rank < v.lastRank;
+    }
+    v.lastRank = k.rank;
+    v.rankPop = Math.max(0, (v.rankPop || 0) - dt);
+    const pop = v.rankPop > 0 ? 1 + Math.sin((v.rankPop / 0.35) * Math.PI) * 0.35 : 1;
+    setTxt(v.pos, String(k.rank)).setTint(v.rankPop > 0 ? (v.rankUp ? C.leafD : C.violet) : k.rank === 1 ? C.rose : C.berry).setScale(3 * pop);
+    moveTxt(v.pos, v.vx + 36, 29);
     setTxt(v.of, '/' + n);
     const lap = Math.min(sim.laps, Math.max(1, k.lap));
     setTxt(v.lap, 'VUELTA ' + lap + '/' + sim.laps);
     setTxt(v.time, fmtTime(k.finished ? k.finishTime : sim.raceTime));
 
-    // Vida
+    // Vida: cinco corazones (con medios)
     if (sim.wear) {
-      const x = v.vx + 10, y = 68, w = 62;
-      const hp = clamp(k.hp / 100, 0, 1);
-      g.fillStyle(PAL.frame, 1).fillRect(x - 1, y - 1, w + 2, 7);
-      g.fillStyle(0x2a300c, 1).fillRect(x, y, w, 5);
-      const col = hp > 0.6 ? PAL.lime : hp > 0.3 ? 0xffb02e : PAL.red;
-      g.fillStyle(col, 1).fillRect(x, y, Math.round(w * hp), 5);
-      for (let i = 1; i < 5; i++) g.fillStyle(PAL.bg, 1).fillRect(x + Math.round(w * i / 5), y, 1, 5);
+      const hp = clamp(k.hp / 100, 0, 1) * 5;
+      v.hearts.forEach((h, j) => h.setVisible(true).setTexture(hp >= j + 0.75 ? (v.pl === PLAYER[1] ? 'th-heart-p2' : 'th-heart') : hp >= j + 0.25 ? 'th-heart-half' : 'th-heart-off'));
     }
 
     // Comodín
-    const b = v.itemBox;
-    panel(g, b.x, b.y, 38, 38, PAL.bg, k.item || k.rouletteT > 0 ? PAL.lime : PAL.frame);
     if (k.rouletteT > 0) {
       const id = ITEM_IDS[Math.floor(this.roulT * 14) % ITEM_IDS.length];
       v.icon.setTexture('ico-' + id).setVisible(true).setAlpha(0.8);
@@ -193,13 +221,16 @@ export class HudScene extends Phaser.Scene {
       setTxt(v.uses, (ITEMS[k.item].uses || 1) > 1 && k.uses > 1 ? 'X' + k.uses : '');
     } else { v.icon.setVisible(false); setTxt(v.uses, ''); }
 
-    setTxt(v.speed, Math.round(Math.hypot(k.vx, k.vy) * 3.6) + ' KM/H');
+    setTxt(v.speed, String(Math.round(Math.hypot(k.vx, k.vy) * 3.6)));
 
     // Mensajes
-    if (k.wrongT > 1.2 && !k.finished) { setTxt(v.msg, 'SENTIDO CONTRARIO').setTint(PAL.red); v.msg.setVisible(Math.floor(this.roulT * 4) % 2 === 0); }
-    else if (v.msgT > 0) { v.msgT -= dt; v.msg.setVisible(true); }
-    else v.msg.setVisible(false);
-    if (v.bigT > 0) { v.bigT -= dt; v.big.setVisible(true); } else v.big.setVisible(false);
+    if (k.wrongT > 1.2 && !k.finished) {
+      if (v.msg.text !== 'SENTIDO CONTRARIO') this.say(v, 'SENTIDO CONTRARIO', PAL.red, 0.2);
+      const on = Math.floor(this.roulT * 4) % 2 === 0;
+      v.msg.setVisible(on); v.msgBg.setVisible(on); v.msgT = 0.2;
+    } else if (v.msgT > 0) { v.msgT -= dt; v.msg.setVisible(true); v.msgBg.setVisible(true); }
+    else { v.msg.setVisible(false); v.msgBg.setVisible(false); }
+    if (v.bigT > 0) { v.bigT -= dt; v.big.setVisible(true); v.bigSh.setVisible(true); } else { v.big.setVisible(false); v.bigSh.setVisible(false); }
 
     // Tinta: manchas que tapan la vista
     if (k.inkT > 0) {
@@ -230,18 +261,18 @@ export class HudScene extends Phaser.Scene {
       const x = Math.round(m.x + (k.x - m.x0) * m.sc), y = Math.round(m.y + (k.y - m.y0) * m.sc);
       const c = cssToNum(k.char.color);
       if (k.human) {
-        const pc = k.pIdx === 0 ? PAL.lime : PAL.pink;
-        g.fillStyle(PAL.bg, 1).fillRect(x - 3, y - 3, 7, 7);
+        const pc = (PLAYER[k.pIdx] || PLAYER[0]).c;
+        g.fillStyle(C.white, 1).fillRect(x - 4, y - 4, 9, 9);
+        g.fillStyle(C.ink, 1).fillRect(x - 3, y - 3, 7, 7);
         g.fillStyle(pc, 1).fillRect(x - 2, y - 2, 5, 5);
-        g.fillStyle(c, 1).fillRect(x - 1, y - 1, 3, 3);
       } else {
-        g.fillStyle(PAL.bg, 1).fillRect(x - 2, y - 2, 5, 5);
+        g.fillStyle(C.ink, 1).fillRect(x - 2, y - 2, 5, 5);
         g.fillStyle(c, 1).fillRect(x - 1, y - 1, 3, 3);
       }
     }
     for (const p of sim.projectiles) {
       const x = Math.round(m.x + (p.x - m.x0) * m.sc), y = Math.round(m.y + (p.y - m.y0) * m.sc);
-      g.fillStyle(PAL.white, 1).fillRect(x, y, 1, 1);
+      g.fillStyle(C.ink, 1).fillRect(x, y, 1, 1);
     }
   }
 }

@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { W, H, PXM, FIXED_DT, DIFFICULTIES } from '../config.js';
 import { game } from '../state.js';
 import { inputs } from '../input.js';
-import { CHARACTERS } from '../data/characters.js';
+import { CHARACTERS, CORE_CAST } from '../data/characters.js';
 import { defaultBuild } from '../data/vehicles.js';
 import { circuitById } from '../data/circuits.js';
 import { Track } from '../world/track.js';
@@ -11,6 +11,7 @@ import { prewarmStep } from '../world/render.js';
 import { worldFor, makeRenderer } from '../world/worlds.js';
 import { Ambient } from '../world/life.js';
 import { RaceSim, NO_INPUT } from '../race/sim.js';
+import { RaceFx } from '../race/fx.js';
 import { vehicleTex } from './boot.js';
 import { sfx, Engine, playMusic, stopMusic, unlockAudio, songForCircuit } from '../audio.js';
 import { CIRCUITS } from '../data/circuits.js';
@@ -41,7 +42,18 @@ export class RaceScene extends Phaser.Scene {
     // 8 corredores: humanos al fondo de la grilla, el resto IA.
     const human = game.sel.slice(0, nH).map((s, i) => ({ charId: s.charId, build: s.build, human: true, playerIndex: i }));
     const used = new Set(human.map((h) => h.charId));
-    let ai = CHARACTERS.filter((c) => !used.has(c.id)).map((c) => ({ charId: c.id, build: defaultBuild(c.id), human: false }));
+    // Rivales: Andrés, Konstanza y Poker siempre corren; el resto se sortea del elenco.
+    // En una copa el grupo se fija en la primera carrera para que la tabla tenga sentido.
+    let ids = game.cup && game.cup.rivals ? game.cup.rivals.filter((id) => !used.has(id)) : null;
+    if (!ids) {
+      const pool = CHARACTERS.map((c) => c.id).filter((id) => !used.has(id));
+      const core = pool.filter((id) => CORE_CAST.includes(id));
+      const rest = pool.filter((id) => !CORE_CAST.includes(id));
+      if (!game.test) for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+      ids = [...core, ...rest].slice(0, 8 - nH);
+      if (game.cup) game.cup.rivals = ids;
+    }
+    let ai = ids.map((id) => ({ charId: id, build: defaultBuild(id), human: false }));
     if (game.cup && game.cup.index > 0) {
       const pts = game.cup.points;
       ai.sort((a, b) => (pts[b.charId] || 0) - (pts[a.charId] || 0));
@@ -98,6 +110,7 @@ export class RaceScene extends Phaser.Scene {
     // Cajas, proyectiles y trampas
     this.boxSpr = this.sim.boxes.map((b) => this.add.image(b.x, b.y, 'box0').setDepth(2).setScale(S * 1.25));
     this.objSpr = new Map();
+    this.rfx = new RaceFx(this);
 
     // Motor por jugador
     this.engines = this.humans.map((k, i) => new Engine(nH === 1 ? 0 : i === 0 ? -0.6 : 0.6, k.build.body, k.build.engine));
@@ -112,7 +125,7 @@ export class RaceScene extends Phaser.Scene {
     this.scene.launch('hud', { race: this });
     this.scene.bringToTop('hud');
     stopMusic(0.8); // la canción del circuito parte con la largada
-    this.song = songForCircuit(this.circuit.id, CIRCUITS.findIndex((c) => c.id === this.circuit.id));
+    this.song = songForCircuit(this.circuit.id, CIRCUITS.findIndex((c) => c.id === this.circuit.id), this.circuit.world);
     this.events.once('shutdown', () => this.cleanup());
     window.__turbo.race = this;
   }
@@ -120,6 +133,7 @@ export class RaceScene extends Phaser.Scene {
   cleanup() {
     for (const e of this.engines) e.stop();
     this.chunks.destroy();
+    this.rfx.destroy();
     if (this.ambient) this.ambient.destroy();
     stopMusic();
     if (window.__turbo.race === this) window.__turbo.race = null;
@@ -209,7 +223,7 @@ export class RaceScene extends Phaser.Scene {
         case 'count': sfx.count(); break;
         case 'go': sfx.go(); playMusic(this.song); break;
         case 'boost': case 'boostPad': if (audible) sfx.boost(pan); if (k) this.burst(k, PCOL.flame, 10, -1); break;
-        case 'miniturbo': if (audible) sfx.miniturbo(pan, e.lvl); this.burst(k, e.lvl > 1 ? PCOL.spark2 : PCOL.spark1, 12, -1); break;
+        case 'miniturbo': if (audible) sfx.miniturbo(pan, e.lvl); this.burst(k, e.lvl > 2 ? 0xc9a2ff : e.lvl > 1 ? PCOL.spark2 : PCOL.spark1, 12 + e.lvl * 4, -1); break;
         case 'box': if (audible) sfx.box(pan); this.burstAt(e.x, e.y, PCOL.spark2, 10); break;
         case 'itemReady': if (k.human) sfx.itemReady(pan); break;
         case 'bump': if (audible) sfx.bump(pan, e.impact); this.burst(k, PCOL.white, 6, 1); break;
@@ -240,12 +254,15 @@ export class RaceScene extends Phaser.Scene {
         case 'pedHit': if (audible) sfx.pedHit(pan); break;
         case 'pedDodge': if (this.near(null, e.x, e.y)) sfx.pedDodge(0); break;
         case 'shortcut': if (k && k.human) sfx.shortcut(pan); break;
+        case 'draft': if (k && k.human) sfx.draft(pan); break;
+        case 'gullLeader': if (e.target && e.target.human) sfx.gullAlert(this.panFor(e.target) ?? 0, true); else if (k && k.human) sfx.gullAlert(pan, false); break;
         case 'wrecked': if (audible) sfx.wrecked(pan); this.burst(k, PCOL.smoke, 20, 0); break;
         case 'lap': if (k.human) (e.final ? sfx.finalLap : sfx.lap)(pan); break;
         case 'finish': if (k.human) sfx.finish(); break;
         case 'spin': case 'spun': if (audible) sfx.hit(pan); break;
         default: break;
       }
+      this.rfx.onEvent(e);
       if (hud && hud.onEvent) hud.onEvent(e);
     }
     this.sim.events.length = 0;
@@ -301,8 +318,8 @@ export class RaceScene extends Phaser.Scene {
         k.superT > 0 ? (r() < 0.5 ? PCOL.spark1 : PCOL.white) : (r() < 0.5 ? PCOL.flame : PCOL.flame2), 0.18 + r() * 0.12, 0.6);
     }
     if (k.drift.on && !k.air) {
-      const lvl = k.drift.charge > 1.6 ? 2 : k.drift.charge > 0.8 ? 1 : 0;
-      const col = lvl === 2 ? PCOL.spark2 : lvl === 1 ? PCOL.spark1 : PCOL.smoke;
+      const lvl = k.drift.charge > 3.6 ? 3 : k.drift.charge > 2.2 ? 2 : k.drift.charge > 1.0 ? 1 : 0;
+      const col = lvl === 3 ? (r() < 0.5 ? 0xc9a2ff : 0xffffff) : lvl === 2 ? PCOL.spark2 : lvl === 1 ? PCOL.spark1 : PCOL.smoke;
       for (const side of [-1, 1]) {
         if (r() < 0.6) this.addFx(bx + rx * side * k.P.wid * 0.5, by + ry * side * k.P.wid * 0.5, (r() - 0.5) * 6 - fx * 3, (r() - 0.5) * 6 - fy * 3, col, 0.2 + r() * 0.15, lvl ? 0.45 : 0.6);
       }
@@ -323,8 +340,11 @@ export class RaceScene extends Phaser.Scene {
       const k = v.k;
       const speed = Math.hypot(k.vx, k.vy);
       const sp01 = clamp(speed / 45, 0, 1);
-      const targetZoom = lerp(5.2, 4.1, sp01);
-      v.zoom = lerp(v.zoom, targetZoom, Math.min(1, dt * 2));
+      // Zoom según velocidad, más un leve "golpe" de zoom con turbo. Los chunks se cargan según el zoom base
+      // (el golpe es chico y cabe en el margen), así el turbo no obliga a hornear chunks nuevos.
+      const baseZoom = lerp(5.2, 4.1, sp01);
+      v.zoomBase = lerp(v.zoomBase || v.zoom, baseZoom, Math.min(1, dt * 2));
+      v.zoom = lerp(v.zoom, baseZoom * (k.superT > 0 ? 0.92 : k.boostT > 0 ? 0.96 : 1), Math.min(1, dt * 2));
       let target = k.h;
       if (k.fallT > 0) target = v.ang;
       if (k.spinT > 0) target = v.ang;
@@ -337,7 +357,7 @@ export class RaceScene extends Phaser.Scene {
       cam.setRotation(-Math.PI / 2 - v.ang);
       cam.centerOn(v.cx, v.cy);
     }
-    this.chunks.stream(this.views.map((v) => ({ x: v.cx, y: v.cy, r: Math.hypot(v.cam.width, v.cam.height) / 2 / v.zoom + 8 })), 3);
+    this.chunks.stream(this.views.map((v) => ({ x: v.cx, y: v.cy, r: Math.hypot(v.cam.width, v.cam.height) / 2 / v.zoomBase + 8 })), 3);
     if (this.ambient) this.ambient.update(this.time.now, dt, this.views);
 
     // Corredores
@@ -345,12 +365,15 @@ export class RaceScene extends Phaser.Scene {
       const s = this.kartSpr[i];
       let rot = k.h;
       if (k.drift.on) rot += k.drift.dir * 0.28;
+      if (k.trickT > 0) { k.trickT -= dt; rot += (1 - k.trickT / 0.4) * Math.PI * 2; }
       let scale = S * (1 + k.z * 0.035);
+      if (k.squashT > 0) { k.squashT -= dt; scale *= 1 + Math.sin(k.squashT * 40) * 0.08 * Math.min(1, k.squashT * 6); }
       let alpha = 1;
       if (k.fallT > 0) { scale *= clamp(k.fallT, 0.2, 1); alpha = clamp(k.fallT * 1.5, 0, 1); }
       if (k.invulnT > 0 && k.spinT <= 0 && Math.floor(t * 16) % 2 === 0) alpha *= 0.45;
+      if (k.ghostT > 0) alpha *= 0.55;
       s.body.setPosition(k.x, k.y).setRotation(rot).setScale(scale).setAlpha(alpha);
-      if (k.hitFlash > 0) s.body.setTintFill(0xffffff); else if (k.superT > 0) s.body.setTint(Math.floor(t * 12) % 2 ? 0x9ff8ff : 0xffffff); else s.body.clearTint();
+      if (k.hitFlash > 0) s.body.setTint(Math.floor(t * 30) % 2 ? 0xffb0a0 : 0xffffff); else if (k.superT > 0) s.body.setTint(Math.floor(t * 12) % 2 ? 0x9ff8ff : 0xffffff); else s.body.clearTint();
       s.shadow.setPosition(k.x + k.z * 0.25, k.y + k.z * 0.25).setRotation(k.h)
         .setScale((k.P.len * PXM / 16) * S * (1 + 0.15) / (1 + k.z * 0.05), (k.P.wid * PXM / 8) * S * 1.3 / (1 + k.z * 0.05))
         .setAlpha(k.fallT > 0 ? 0 : 0.35);
@@ -412,6 +435,7 @@ export class RaceScene extends Phaser.Scene {
       fx[w++] = p;
     }
     fx.length = w;
+    this.rfx.render(dt, t);
 
     // Motores
     this.humans.forEach((k, i) => {

@@ -42,6 +42,15 @@ export function wave(c, name) {
     for (let n = 1; n < N; n++) real[n] = amp[n] ?? 0.6 / n;
   } else if (name === 'buzz') {
     for (let n = 1; n < N; n++) imag[n] = (n % 3 === 0 ? 0.3 : 1) / Math.pow(n, 0.85);
+  } else if (name === 'reed') {
+    // Acordeón: lengüeta con muchos armónicos.
+    [0, 1, 0.75, 0.6, 0.5, 0.42, 0.35, 0.28, 0.22, 0.18, 0.14, 0.11, 0.09].forEach((a, n) => { imag[n] = a; });
+  } else if (name === 'flute') {
+    [0, 1, 0.22, 0.07, 0.03].forEach((a, n) => { imag[n] = a; });
+  } else if (name === 'steel') {
+    [0, 1, 0.5, 0.22, 0.28, 0.05, 0.1].forEach((a, n) => { real[n] = a; });
+  } else if (name === 'marimba') {
+    [0, 1, 0, 0, 0.35, 0, 0, 0, 0, 0.08].forEach((a, n) => { imag[n] = a; });
   } else if (name === 'organ') {
     [0, 1, 0.6, 0.15, 0.4, 0, 0.2, 0, 0.12].forEach((a, n) => { imag[n] = a; });
   }
@@ -234,6 +243,17 @@ export const drums = {
   crash(c, d, t, v = 1, sends) {
     noise(c, d, t, { dur: 1.6, vol: 0.2 * v, type: 'highpass', f: 4200, q: 0.5, send: sends && sends.rev, sendAmt: 0.3 });
     noise(c, d, t, { dur: 0.5, vol: 0.12 * v, type: 'bandpass', f: 3000, q: 0.7 });
+  },
+  conga(c, d, t, v = 1, sends, f = 330) {
+    blip(c, d, t, { f: f * 1.15, f2: f, type: 'sine', dur: 0.16, vol: 0.4 * v, send: sends && sends.rev, sendAmt: 0.15 });
+    noise(c, d, t, { dur: 0.015, vol: 0.12 * v, type: 'bandpass', f: 2500, q: 2 });
+  },
+  guiro(c, d, t, v = 1) {
+    for (let i = 0; i < 5; i++) noise(c, d, t + i * 0.014, { dur: 0.012, vol: 0.09 * v, type: 'bandpass', f: 3800, q: 3 });
+  },
+  cowbell(c, d, t, v = 1) {
+    blip(c, d, t, { f: 800, type: 'square', dur: 0.12, vol: 0.05 * v });
+    blip(c, d, t, { f: 540, type: 'square', dur: 0.12, vol: 0.05 * v });
   },
   tom(c, d, t, v = 1, sends, f = 140) {
     blip(c, d, t, { f, f2: f * 0.62, type: 'sine', dur: 0.22, vol: 0.55 * v, send: sends && sends.rev, sendAmt: 0.2 });

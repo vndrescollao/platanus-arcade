@@ -1,5 +1,5 @@
 {
-  "name": "turbo-conce",
+  "name": "rush",
   "version": "0.1.0",
   "private": true,
   "description": "Carreras de karts en Concepción, Chile. Multijugador local.",
@@ -24,9 +24,9 @@
   "main": "electron/main.cjs",
   "author": "Andrés",
   "build": {
-    "appId": "cl.turboconce.juego",
-    "productName": "Turbo Conce",
-    "copyright": "Turbo Conce",
+    "appId": "cl.rush.juego",
+    "productName": "Rush",
+    "copyright": "Rush",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -58,11 +58,11 @@
       "identity": "-",
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
-      "artifactName": "Turbo-Conce-mac-${arch}.${ext}"
+      "artifactName": "Rush-mac-${arch}.${ext}"
     },
     "dmg": {
-      "title": "Turbo Conce",
-      "artifactName": "Turbo-Conce-mac-${arch}.${ext}"
+      "title": "Rush",
+      "artifactName": "Rush-mac-${arch}.${ext}"
     },
     "win": {
       "target": [
@@ -73,7 +73,7 @@
           ]
         }
       ],
-      "artifactName": "Turbo-Conce-windows.${ext}"
+      "artifactName": "Rush-windows.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -84,7 +84,7 @@
         "AppImage"
       ],
       "category": "Game",
-      "artifactName": "Turbo-Conce-linux.${ext}"
+      "artifactName": "Rush-linux.${ext}"
     },
     "publish": null
   }

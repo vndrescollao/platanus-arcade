@@ -1,16 +1,16 @@
 // Comodines originales. Se obtienen de las cajas en la pista.
 export const ITEMS = {
-  sopaipilla: { name: 'TURBO', color: '#ffb02e', desc: 'Turbo corto' },
-  sopaipilla3: { name: 'TURBO X3', color: '#ffb02e', desc: 'Tres turbos', uses: 3 },
-  vientosur: { name: 'SÚPER TURBO', color: '#5ef0ff', desc: 'Turbo largo, invencible y no choca' },
-  paraguas: { name: 'ESCUDO', color: '#c9a2ff', desc: 'Bloquea un ataque' },
-  empanada: { name: 'PROYECTIL', color: '#ffcf6b', desc: 'Proyectil que rebota' },
-  gaviota: { name: 'BUSCADOR', color: '#f7ffd8', desc: 'Persigue al de adelante' },
-  aceite: { name: 'ACEITE', color: '#8a7cff', desc: 'Trampa que hace girar' },
-  conos: { name: 'CONOS', color: '#ff7a2e', desc: 'Tres conos que dañan' },
-  jibia: { name: 'TINTA', color: '#ff6ec7', desc: 'Ciega a los de adelante' },
-  nube: { name: 'LLUVIA', color: '#9fb4c8', desc: 'Lluvia sobre los de adelante' },
-  llave: { name: 'REPARAR', color: '#e1ff00', desc: 'Repara el vehículo' },
+  sopaipilla: { name: 'SOPAIPILLA', color: '#ffb02e', desc: 'Turbo corto' },
+  sopaipilla3: { name: 'SOPAIPILLA X3', color: '#ffb02e', desc: 'Tres turbos', uses: 3 },
+  vientosur: { name: 'VIENTO SUR', color: '#5ef0ff', desc: 'Turbo largo, invencible y no choca' },
+  paraguas: { name: 'PARAGUAS', color: '#c9a2ff', desc: 'Bloquea un ataque' },
+  empanada: { name: 'EMPANADA', color: '#ffcf6b', desc: 'Proyectil que rebota' },
+  gaviota: { name: 'GAVIOTA', color: '#f7ffd8', desc: 'Persigue al de adelante; desde atrás, al líder' },
+  aceite: { name: 'MANCHA', color: '#8a7cff', desc: 'Trampa que hace girar' },
+  conos: { name: 'TRES CONOS', color: '#ff7a2e', desc: 'Tres conos que dañan' },
+  jibia: { name: 'JIBIA', color: '#ff6ec7', desc: 'Ciega a los de adelante' },
+  nube: { name: 'NUBARRÓN', color: '#9fb4c8', desc: 'Lluvia sobre los de adelante' },
+  llave: { name: 'LLAVE', color: '#e1ff00', desc: 'Repara el vehículo' },
   iman: { name: 'IMÁN', color: '#ff8a4e', desc: 'Roba el comodín del de adelante' },
 };
 export const ITEM_IDS = Object.keys(ITEMS);
@@ -19,7 +19,7 @@ export const ITEM_IDS = Object.keys(ITEMS);
 const TABLE = [
   { at: 0.0, w: { aceite: 22, conos: 14, paraguas: 18, empanada: 18, sopaipilla: 10, llave: 10, iman: 8 } },
   { at: 0.5, w: { empanada: 16, gaviota: 14, sopaipilla: 12, sopaipilla3: 8, aceite: 8, conos: 6, paraguas: 8, jibia: 10, llave: 8, iman: 10 } },
-  { at: 1.0, w: { sopaipilla3: 18, vientosur: 16, gaviota: 16, nube: 14, jibia: 12, llave: 12, iman: 12 } },
+  { at: 1.0, w: { sopaipilla3: 20, vientosur: 20, gaviota: 18, nube: 12, jibia: 10, llave: 12, iman: 10 } },
 ];
 
 export function rollItem(rankFrac, rand, hpFrac = 1, wear = true) {

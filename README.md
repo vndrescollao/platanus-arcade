@@ -1,4 +1,4 @@
-# Turbo Conce
+# Rush
 
 Juego de carreras arcade con vista desde arriba, ambientado en Concepción, Chile. Hasta 2 jugadores en pantalla dividida y 6 corredores controlados por la computadora (8 por carrera). Todo el arte es pixel art hecho en código.
 
@@ -31,15 +31,15 @@ Cada cambio en `main` publica los instaladores en [Releases › app](https://git
 
 | Equipo | Archivo |
 | --- | --- |
-| Mac con chip Apple (M1 o posterior) | [Turbo-Conce-mac-arm64.dmg](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Turbo-Conce-mac-arm64.dmg) |
-| Mac con Intel | [Turbo-Conce-mac-x64.dmg](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Turbo-Conce-mac-x64.dmg) |
-| Windows | [Turbo-Conce-windows.exe](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Turbo-Conce-windows.exe) |
-| Linux | [Turbo-Conce-linux.AppImage](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Turbo-Conce-linux.AppImage) |
+| Mac con chip Apple (M1 o posterior) | [Rush-mac-arm64.dmg](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Rush-mac-arm64.dmg) |
+| Mac con Intel | [Rush-mac-x64.dmg](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Rush-mac-x64.dmg) |
+| Windows | [Rush-windows.exe](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Rush-windows.exe) |
+| Linux | [Rush-linux.AppImage](https://github.com/vndrescollao/platanus-arcade/releases/download/app/Rush-linux.AppImage) |
 
-En Mac: abre el `.dmg` y arrastra **Turbo Conce** a Aplicaciones. La app no está firmada con una cuenta de Apple Developer, así que la primera vez macOS la bloquea: abre **Ajustes del Sistema › Privacidad y seguridad**, baja hasta el aviso de Turbo Conce y pulsa **Abrir igualmente**. Si dice que la app "está dañada", ejecuta una vez en Terminal:
+En Mac: abre el `.dmg` y arrastra **Rush** a Aplicaciones. La app no está firmada con una cuenta de Apple Developer, así que la primera vez macOS la bloquea: abre **Ajustes del Sistema › Privacidad y seguridad**, baja hasta el aviso de Rush y pulsa **Abrir igualmente**. Si dice que la app "está dañada", ejecuta una vez en Terminal:
 
 ```bash
-xattr -dr com.apple.quarantine "/Applications/Turbo Conce.app"
+xattr -dr com.apple.quarantine "/Applications/Rush.app"
 ```
 
 La app abre a pantalla completa. F11 o Cmd+Ctrl+F sale o vuelve a pantalla completa, y Cmd+Q cierra. Los mandos PS4/PS5 funcionan igual que en el navegador (presiona un botón para que se detecten).
@@ -53,7 +53,7 @@ Cada cambio en `main` también se publica en https://vndrescollao.github.io/plat
 ```bash
 npm install
 npm run app          # abre el juego en una ventana de escritorio (Electron)
-npm run dist:mac     # genera release/Turbo-Conce-mac-arm64.dmg y -x64.dmg (solo en macOS)
+npm run dist:mac     # genera release/Rush-mac-arm64.dmg y -x64.dmg (solo en macOS)
 npm run dist:win     # instalador de Windows
 npm run dist:linux   # AppImage de Linux
 npm run test:app     # abre la app, revisa errores y guarda una captura en e2e-shots/app.png
@@ -89,10 +89,19 @@ En carrera, Círculo usa el comodín; en los menús, vuelve atrás. Por defecto,
 
 Todo el audio es original y se sintetiza en vivo con Web Audio (no hay archivos de sonido), así que pesa casi nada y suena igual en el navegador y en la app de escritorio.
 
-- **Música**: PLAZA (menú, city pop), DIAGONAL (synthwave), PUENTES (eurobeat), CERRO (chiptune rock), COSTANERA (house arcade) y PODIO (resultados). Cada circuito tiene su tema, que parte con la largada; en la vuelta final la canción acelera y salta al coro.
+- **Música**: 16 temas originales. Menú PLAZA y resultados PODIO; cada circuito tiene su tema: Concepción con DIAGONAL, PUENTES, CERRO, COSTANERA, COLLAO y LAGUNA (synthwave, eurobeat, chiptune, house, drum and bass, synth pop); Valparaíso con PUERTO (vals marinero con acordeón), ASCENSOR (swing) y FERIA (cumbia); la Isla con OLAS (calypso), MERCADO (soca) y LIANAS (marimba y tambores); y NEÓN (Tokio) y NIEVE listos para los próximos mundos. El tema parte con la largada; en la vuelta final acelera y salta al coro.
 - **Efectos**: motor distinto por vehículo y motor (con cambios de marcha, V8, turbo y eléctrico), derrape, ripio, choques, saltos y un sonido propio para usar y recibir cada uno de los 12 comodines.
 - **Ajustes**: en el título, **SONIDO** abre volumen general, música y efectos (0 a 10, se guardan), y un selector para escuchar cada tema.
 - Código: `src/audio/` (`core.js` mezcla y ajustes, `synth.js` sintetizadores, `sfx.js` efectos, `engine.js` motores, `songs.js` partituras, `music.js` secuenciador).
+
+## Interfaz
+
+Todas las pantallas usan el tema **Copihue** de `src/theme.js`: fondo de encaje rosado, paneles de papel con borde de festón, cintas para marcar la opción elegida, escarapelas en el HUD, corazones para vida y estadísticas, y copihues (la flor de Chile) como adorno. Para una pantalla nueva:
+
+- Colores: `C` (números para Phaser) y `CSS` (textos `#rrggbb`). Jugador 1 rosado y jugador 2 morado en `PLAYER`.
+- Texto: `txt()` de `src/ui.js`, con la fuente Tiny5 (OFL, en `src/assets/fonts/`) convertida a pixel art al cargar. Usa escala 2 para lo que se lee de lejos.
+- Piezas: `themeBg`, `lacePanel`, `ribbon`, `rosette`, `vine` e `iconRow`. El título del juego está en `GAME_TITLE` y su logo se dibuja letra por letra (`logoPX`).
+- Sin textos de apoyo debajo de los títulos y sin colores oscuros o grises.
 
 ## Pruebas
 
@@ -111,7 +120,8 @@ La prueba usa Playwright con Chromium. Recorre los menús con teclado y con un m
 - `src/race/sim.js`: simulación de la carrera con paso fijo y semilla (física, IA, comodines y vueltas). No depende de Phaser, como base para el modo online.
 - `src/world/`: registro de mundos (`worlds.js`, cada circuito dice en qué mundo corre), mapa de Concepción (`map.js`), de Valparaíso (`valpo.js` y su arte en `valpoart.js`) de la Isla (`isla.js` y `islaart.js`) y de Tokio (`tokio.js` y `tokioart.js`), pistas y superficies (`track.js`), dibujo del mapa por trozos (`render.js`, y `worldrender.js` para los mundos nuevos) y vida decorativa animada (`life.js`: gaviotas, botes, trenes, ascensor, tortugas, cascada, pétalos de cerezo, rueda gigante, destellos del agua).
 - `src/gfx/lifesprites.js`: autos, micros y peatones (los mueve la simulación con los datos `life` de cada mundo).
-- `src/gfx/`: herramientas de pixel art, fuente propia, retratos, vehículos e íconos.
+- `src/theme.js` y `src/ui.js`: tema visual de la interfaz (ver Interfaz).
+- `src/gfx/`: herramientas de pixel art, retratos, vehículos e íconos.
 - `src/data/`: personajes, vehículos y piezas, comodines y circuitos.
 - `src/input.js`: teclado y mandos (Gamepad API, mapeo estándar).
 - `src/audio.js`: efectos y música generados con Web Audio.

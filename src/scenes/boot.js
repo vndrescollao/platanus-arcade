@@ -1,7 +1,8 @@
 // Carga: genera todas las texturas pixeladas y el mundo.
 import Phaser from 'phaser';
 import { registerFont, txt } from '../ui.js';
-import { W, H, PAL, PXM } from '../config.js';
+import { W, H, PXM } from '../config.js';
+import { C, buildThemeTextures } from '../theme.js';
 import { CHARACTERS } from '../data/characters.js';
 import { ITEM_IDS } from '../data/items.js';
 import { PARTS } from '../data/vehicles.js';
@@ -45,14 +46,15 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     registerFont(this);
-    this.cameras.main.setBackgroundColor(PAL.bg);
-    txt(this, W / 2, H / 2, 'CARGANDO', PAL.lime, 2, 0.5, 0.5);
+    this.cameras.main.setBackgroundColor(C.blush);
+    txt(this, W / 2, H / 2, 'CARGANDO', C.berry, 2, 0.5, 0.5);
     // Deja dibujar un cuadro antes del trabajo pesado.
     this.time.delayedCall(30, () => this.build());
   }
 
   build() {
     const t0 = performance.now();
+    buildThemeTextures(this);
     for (const c of CHARACTERS) addPX(this, 'por-' + c.id, portrait48(c.id));
     for (const id of ITEM_IDS) addPX(this, 'ico-' + id, iconPX(id));
     for (let f = 0; f < 2; f++) addPX(this, 'box' + f, boxPX(f));

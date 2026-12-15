@@ -1,6 +1,7 @@
 // Resultados de la carrera, tabla de la copa tras cada carrera y podio final.
 import Phaser from 'phaser';
-import { W, H, PAL, POINTS } from '../config.js';
+import { W, H, POINTS } from '../config.js';
+import { C, CSS, PLAYER, themeBg, lacePanel, ribbon } from '../theme.js';
 import { game, saveGame } from '../state.js';
 import { inputs } from '../input.js';
 import { charById } from '../data/characters.js';
@@ -12,7 +13,7 @@ import { sfx, playMusic } from '../audio.js';
 import { fmtTime, cssToNum } from '../util.js';
 
 const ROW_Y = 44, ROW_H = 33;
-const CONFETTI = [PAL.lime, PAL.pink, PAL.white, PAL.cyan, 0xffb3e6];
+const CONFETTI = [C.rose, C.pink, C.paper, C.violet, C.gold];
 
 export class ResultsScene extends Phaser.Scene {
   constructor() { super('results'); }
@@ -21,7 +22,7 @@ export class ResultsScene extends Phaser.Scene {
 
   create() {
     playMusic('results');
-    this.cameras.main.setBackgroundColor(PAL.bg);
+    themeBg(this, W, H);
     const { order, circuit } = this.data0;
     const cup = game.cup;
     this.order = order;
@@ -53,25 +54,27 @@ export class ResultsScene extends Phaser.Scene {
 
     this.g = this.add.graphics();
     this.fx = this.add.graphics().setDepth(5);
-    this.title = txt(this, W / 2, 12, '', PAL.lime, 2, 0.5, 0);
+    this.titleBand = ribbon(this, W / 2, 6, 300, 22);
+    this.title = txt(this, W / 2, 17, '', C.white, 2, 0.5, 0.5);
     this.heads = [];
     this.lines = [];
     for (let i = 0; i < 8; i++) {
       const y = ROW_Y + i * ROW_H;
       this.lines.push({
         y,
-        pos: txt(this, 66, y + 8, '', PAL.white, 2, 1, 0),
-        arrow: txt(this, 70, y + 11, '', PAL.lime, 1),
+        pos: txt(this, 64, y + 13, '', C.berry, 2, 1, 0.5),
+        arrow: txt(this, 44, y + 13, '', C.leaf, 1, 0.5, 0.5),
         por: this.add.image(80, y, 'por-andres').setOrigin(0, 0),
-        name: txt(this, 120, y + 8, '', PAL.white, 2),
-        time: txt(this, 440, y + 8, '', PAL.white, 2, 1, 0),
-        pts: txt(this, 600, y + 8, '', PAL.lime, 2, 1, 0),
-        tag: txt(this, 450, y + 12, '', PAL.pink, 1),
+        name: txt(this, 120, y + 13, '', C.ink, 2, 0, 0.5),
+        time: txt(this, 440, y + 13, '', C.ink, 2, 1, 0.5),
+        pts: txt(this, 596, y + 13, '', C.berry, 2, 1, 0.5),
+        tag: txt(this, 450, y + 13, '', C.rose, 1, 1, 0.5),
         cols: [],
       });
     }
     this.podium = this.add.container(0, 0).setVisible(false);
-    this.optTxt = [0, 1, 2].map(() => txt(this, W / 2, H - 26, '', PAL.slate, 2, 0.5, 0));
+    this.optBand = ribbon(this, W / 2, H - 30, 130, 20);
+    this.optTxt = [0, 1, 2].map(() => txt(this, W / 2, H - 20, '', C.ink, 2, 0.5, 0.5));
     this.confetti = [];
     this.showRace();
     window.__turbo.scene = 'results';
@@ -99,12 +102,13 @@ export class ResultsScene extends Phaser.Scene {
   // Fila base: puesto, retrato, nombre y franja del color del personaje.
   row(l, i, r) {
     const ch = charById(r.charId);
-    const col = r.human ? (r.pIdx === 0 ? PAL.lime : PAL.pink) : PAL.slate;
-    if (r.human) panel(this.g, 34, l.y - 2, 572, 32, PAL.panel, col);
-    this.g.fillStyle(cssToNum(ch.color), 1).fillRect(76, l.y, 2, 28);
-    setTxt(l.pos, (i + 1) + 'º').setTint(i === 0 ? PAL.lime : PAL.white).setVisible(true);
-    l.por.setTexture('por-' + r.charId).setCrop(10, 8, 28, 28).setPosition(70, l.y - 8).setVisible(true);
-    setTxt(l.name, r.name || ch.name).setTint(r.human ? col : PAL.white).setVisible(true);
+    const pl = r.human ? PLAYER[r.pIdx] || PLAYER[0] : null;
+    panel(this.g, 30, l.y - 1, 580, 29, r.human ? 0xffeef5 : C.paper, pl ? pl.c : C.pink);
+    if (pl) panel(this.g, 31, l.y, 578, 27, 0xffeef5, pl.c);
+    this.g.fillStyle(cssToNum(ch.color), 1).fillRect(76, l.y + 2, 2, 23);
+    setTxt(l.pos, (i + 1) + 'º').setTint(i === 0 ? C.rose : C.berry).setVisible(true);
+    l.por.setTexture('por-' + r.charId).setCrop(10, 8, 28, 28).setPosition(70, l.y - 9).setVisible(true);
+    setTxt(l.name, r.name || ch.name).setTint(pl ? pl.d : C.ink).setVisible(true);
   }
 
   showRace() {
@@ -116,10 +120,10 @@ export class ResultsScene extends Phaser.Scene {
     this.order.forEach((r, i) => {
       const l = this.lines[i];
       this.row(l, i, r);
-      setTxt(l.time, fmtTime(r.time)).setTint(r.estimated ? PAL.slate : PAL.white).setX(cup ? 470 : 600).setVisible(true);
+      setTxt(l.time, fmtTime(r.time)).setTint(r.estimated ? C.mute : C.ink).setX(cup ? 470 : 596).setVisible(true);
       setTxt(l.pts, cup ? '+' + (POINTS[i] || 0) : '').setVisible(!!cup);
       setTxt(l.tag, this.newRec.has(r.charId) ? 'RÉCORD' : '').setVisible(true);
-      l.tag.setX(l.time.x - l.time.width * 1 - 6).setY(l.y - 1).setOrigin(1, 0);
+      l.tag.setX(l.time.x - l.time.width - 8);
     });
     this.setOpts(cup ? ['TABLA'] : ['REPETIR', 'CIRCUITOS', 'MENÚ']);
   }
@@ -138,7 +142,7 @@ export class ResultsScene extends Phaser.Scene {
     const x0 = 520 - step * (n - 1);
     cup.order.forEach((id, j) => {
       const short = circuitById(id).name.split(' ')[0].slice(0, Math.floor((step - 4) / 6));
-      this.heads.push(txt(this, x0 + j * step, 32, short, j === done - 1 ? PAL.lime : 0x6b7350, 1, 0.5, 0));
+      this.heads.push(txt(this, x0 + j * step, 36, short, j === done - 1 ? C.rose : C.berry, 1, 0.5, 0.5));
     });
     this.count = [];
     now.forEach((s, i) => {
@@ -147,12 +151,12 @@ export class ResultsScene extends Phaser.Scene {
       this.row(l, i, r);
       if (before) {
         const d = before.indexOf(s.charId) - i;
-        setTxt(l.arrow, d > 0 ? '▲' : d < 0 ? '▼' : '').setTint(d > 0 ? PAL.lime : PAL.pink).setVisible(true);
+        setTxt(l.arrow, d > 0 ? '▲' : d < 0 ? '▼' : '').setTint(d > 0 ? C.leafD : C.berry).setVisible(true);
       }
       cup.order.forEach((id, j) => {
         const res = cup.results[j] && cup.results[j].find((x) => x.charId === s.charId);
         const v = res ? String(res.pts) : '·';
-        l.cols.push(txt(this, x0 + j * step, l.y + 11, v, j === done - 1 ? PAL.white : PAL.slate, 1, 0.5, 0));
+        l.cols.push(txt(this, x0 + j * step, l.y + 13, v, j === done - 1 ? C.ink : C.mute, 1, 0.5, 0.5));
       });
       const gained = cup.results[done - 1].find((x) => x.charId === s.charId)?.pts || 0;
       this.count.push({ t: l.pts, from: s.pts - gained, to: s.pts });
@@ -170,7 +174,6 @@ export class ResultsScene extends Phaser.Scene {
     const st = standings(cup);
     const p = this.podium.removeAll(true).setVisible(true);
     const g = this.add.graphics();
-    p.add(g);
     const base = 236;
     const spots = [{ i: 1, x: W / 2 - 120, h: 54 }, { i: 0, x: W / 2, h: 74 }, { i: 2, x: W / 2 + 120, h: 42 }];
     for (const sp of spots) {
@@ -178,23 +181,29 @@ export class ResultsScene extends Phaser.Scene {
       if (!s) continue;
       const r = this.who[s.charId] || { charId: s.charId };
       const ch = charById(s.charId);
-      const col = r.human ? (r.pIdx === 0 ? PAL.lime : PAL.pink) : (sp.i === 0 ? PAL.lime : PAL.slate);
+      const pl = r.human ? PLAYER[r.pIdx] || PLAYER[0] : null;
       const top = base - sp.h;
-      panel(g, sp.x - 54, top, 108, sp.h, PAL.panel, col);
-      g.fillStyle(cssToNum(ch.color), 1).fillRect(sp.x - 53, top + 1, 106, 3);
-      p.add(txt(this, sp.x, top + 12, (sp.i + 1) + 'º', sp.i === 0 ? PAL.lime : PAL.white, 2, 0.5, 0));
-      p.add(txt(this, sp.x, top + 30, s.pts + ' PTS', PAL.slate, 1, 0.5, 0));
-      const por = this.add.image(sp.x, top - 2, 'por-' + s.charId).setOrigin(0.5, 1).setScale(sp.i === 0 ? 2 : 1.5);
+      for (const o of lacePanel(this, sp.x - 52, top, 104, sp.h)) p.add(o);
+      g.fillStyle(cssToNum(ch.color), 1).fillRect(sp.x - 52, top, 104, 3);
+      p.add(txt(this, sp.x, top + 16, (sp.i + 1) + 'º', sp.i === 0 ? C.rose : C.berry, 3, 0.5, 0.5));
+      p.add(txt(this, sp.x, top + 34, s.pts + ' PTS', C.ink, 1, 0.5, 0.5));
+      const por = this.add.image(sp.x, top - 6, 'por-' + s.charId).setOrigin(0.5, 1).setScale(sp.i === 0 ? 2 : 1.5);
       p.add(por);
-      p.add(txt(this, sp.x, top - por.displayHeight - 14, r.name || ch.name, r.human ? col : PAL.white, 1, 0.5, 0));
-      if (sp.i === 0) this.tweens.add({ targets: por, y: top - 6, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      p.add(txt(this, sp.x, top - por.displayHeight - 14, r.name || ch.name, pl ? pl.d : C.ink, 2, 0.5, 0.5));
+      if (sp.i === 0) {
+        const cp = this.add.image(sp.x + 46, top - 80, 'th-copihue').setScale(2).setOrigin(0.5, 0);
+        p.add(cp);
+        this.tweens.add({ targets: cp, angle: { from: -6, to: 6 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: por, y: top - 10, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
     }
+    p.add(g);
     st.slice(3).forEach((s, k) => {
       const r = this.who[s.charId] || { charId: s.charId };
-      const x = k < 3 ? 110 : 370, y = 252 + (k % 3) * 16;
-      const col = r.human ? (r.pIdx === 0 ? PAL.lime : PAL.pink) : PAL.slate;
-      p.add(txt(this, x, y, (k + 4) + 'º  ' + (r.name || charById(s.charId).name), col, 1));
-      p.add(txt(this, x + 160, y, s.pts + ' PTS', PAL.slate, 1, 1, 0));
+      const x = k < 3 ? 120 : 380, y = 262 + (k % 3) * 18;
+      const pl = r.human ? PLAYER[r.pIdx] || PLAYER[0] : null;
+      p.add(txt(this, x, y, (k + 4) + 'º  ' + (r.name || charById(s.charId).name), pl ? pl.d : C.ink, 1, 0, 0.5));
+      p.add(txt(this, x + 150, y, s.pts + ' PTS', C.berry, 1, 1, 0.5));
     });
     this.confettiOn = true;
     this.setOpts(['OTRA VEZ', 'MENÚ']);
@@ -232,7 +241,8 @@ export class ResultsScene extends Phaser.Scene {
     const n = this.opts.length;
     if (inputs.some((p) => p.nav('right', now))) { this.sel = (this.sel + 1) % n; sfx.nav(); }
     if (inputs.some((p) => p.nav('left', now))) { this.sel = (this.sel - 1 + n) % n; sfx.nav(); }
-    this.optTxt.forEach((t, i) => { if (i < n) setTxt(t, (i === this.sel ? '▶ ' : '') + this.opts[i]).setTint(i === this.sel ? PAL.lime : PAL.slate); });
+    this.optTxt.forEach((t, i) => { if (i < n) setTxt(t, this.opts[i]).setTint(i === this.sel ? C.white : C.ink); });
+    if (this.optTxt[this.sel]) this.optBand.setX(this.optTxt[this.sel].x).setVisible(this.optTxt[this.sel].visible);
     if (inputs.some((p) => p.pressed('confirm') || p.pressed('start'))) {
       sfx.ok();
       this.choose(this.opts[this.sel]);
@@ -257,6 +267,7 @@ export class ResultsScene extends Phaser.Scene {
     this.podium.setVisible(false);
     this.confettiOn = false;
     this.optTxt.forEach((t) => t.setVisible(false));
+    this.optBand.setVisible(false);
     setTxt(this.title, 'PREPARANDO PISTA');
     this.time.delayedCall(30, () => { getTrack(this, id); this.scene.start('race'); });
   }
