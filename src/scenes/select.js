@@ -12,8 +12,8 @@ import { C, CSS, themeBg, lacePanel, ribbon } from '../theme.js';
 import { sfx, playMusic } from '../audio.js';
 import { fmtTime } from '../util.js';
 
-const ROWS = ['circuit', 'mode', 'diff', 'wear', 'laps', 'go'];
-const NAMES = { circuit: 'CIRCUITO', mode: 'MODO', diff: 'DIFICULTAD', wear: 'DESGASTE', laps: 'VUELTAS', go: 'CORRER' };
+const ROWS = ['circuit', 'mode', 'diff', 'wear', 'blood', 'laps', 'go'];
+const NAMES = { circuit: 'CIRCUITO', mode: 'MODO', diff: 'DIFICULTAD', wear: 'DESGASTE', blood: 'SANGRE', laps: 'VUELTAS', go: 'CORRER' };
 const MAP = 196;
 const Y0 = 48, DY = 38;
 
@@ -95,7 +95,7 @@ export class SelectScene extends Phaser.Scene {
     setTxt(this.crec, !cup && rec && isFinite(rec.lap) ? 'RÉCORD VUELTA ' + fmtTime(rec.lap) + ' ' + rec.lapBy : '');
     const vals = {
       circuit: cup ? cupDef.name : c.name, mode: cup ? 'COPA' : 'CARRERA', diff: DIFFICULTIES[game.difficulty].name,
-      wear: game.wear ? 'SÍ' : 'NO', laps: String(game.laps), go: '',
+      wear: game.wear ? 'SÍ' : 'NO', blood: game.blood ? 'SÍ' : 'NO', laps: String(game.laps), go: '',
     };
     this.band.setY(Y0 + this.row * DY - 13);
     this.rows.forEach((r, i) => {
@@ -118,6 +118,7 @@ export class SelectScene extends Phaser.Scene {
     else if (key === 'mode') { game.mode = game.mode === 'cup' ? 'race' : 'cup'; this.prevI = 0; }
     else if (key === 'diff') game.difficulty = (game.difficulty + dir + 3) % 3;
     else if (key === 'wear') game.wear = !game.wear;
+    else if (key === 'blood') game.blood = !game.blood;
     else if (key === 'laps') game.laps = cyc(LAPS_OPTIONS, game.laps);
     else return false;
     return true;

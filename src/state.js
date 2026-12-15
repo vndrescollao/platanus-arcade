@@ -26,6 +26,7 @@ export const game = {
   cupId: 'conce',
   difficulty: 1, // 0 baja, 1 media, 2 alta
   wear: true,
+  blood: false, // salpicadura caricaturesca al atropellar (apagada por defecto)
   laps: 2,
   cup: null, // { id, name, order, index, points: {charId: pts}, results: [[{charId, pts}]] }
   records: {}, // circuitId -> { lap, race, lapBy, raceBy }
@@ -63,6 +64,7 @@ export async function loadGame() {
     if (typeof v.cupId === 'string') game.cupId = v.cupId;
     if ([0, 1, 2].includes(v.difficulty)) game.difficulty = v.difficulty;
     if (typeof v.wear === 'boolean') game.wear = v.wear;
+    if (typeof v.blood === 'boolean') game.blood = v.blood;
     if (Number.isInteger(v.laps) && v.laps >= 1 && v.laps <= 5) game.laps = v.laps;
     if (typeof v.muted === 'boolean') game.muted = v.muted;
     if (v.records && typeof v.records === 'object') {
@@ -84,6 +86,6 @@ export function saveGame() {
     records[k] = { lap: isFinite(r.lap) ? r.lap : null, race: isFinite(r.race) ? r.race : null, lapBy: r.lapBy, raceBy: r.raceBy };
   }
   return store().set(KEY, {
-    sel: game.sel, circuit: game.circuit, mode: game.mode, cupId: game.cupId, difficulty: game.difficulty, wear: game.wear, laps: game.laps, muted: game.muted, records,
+    sel: game.sel, circuit: game.circuit, mode: game.mode, cupId: game.cupId, difficulty: game.difficulty, wear: game.wear, blood: game.blood, laps: game.laps, muted: game.muted, records,
   });
 }

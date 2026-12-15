@@ -116,12 +116,16 @@ export class HudScene extends Phaser.Scene {
     else if (e.type === 'count') for (const w of this.views) this.flashBig(w, String(e.n), C.rose, 0.9);
     if (!v) return;
     if (e.type === 'lap' && e.final) this.say(v, 'VUELTA FINAL', PAL.pink);
+    else if (e.type === 'lap') this.say(v, 'VUELTA ' + e.lap, PAL.white);
+    else if (e.type === 'miniturbo' && e.lvl === 3) this.say(v, 'ULTRA TURBO', PAL.white, 0.9);
+    else if (e.type === 'trick') this.say(v, 'PIRUETA', PAL.white, 0.9);
     else if (e.type === 'finish') this.flashBig(v, e.place + 'º', C.rose, 99);
     else if (e.type === 'stall') this.say(v, 'MOTOR AHOGADO', PAL.red);
     else if (e.type === 'boost' && this.race.sim.raceTime < 1.5) this.say(v, 'SALIDA TURBO', PAL.cyan);
     else if (e.type === 'wrecked') this.say(v, 'VEHÍCULO DAÑADO', PAL.red);
     else if (e.type === 'stolen') this.say(v, 'TE ROBARON', PAL.pink);
     else if (e.type === 'repair') this.say(v, 'REPARADO', PAL.lime);
+    else if (e.type === 'pedHit' && e.penalty) this.say(v, '+' + e.penalty + ' S', PAL.pink);
   }
 
   // Aviso en una cinta; los avisos de problema van en cinta morada.
@@ -187,7 +191,15 @@ export class HudScene extends Phaser.Scene {
     const g = v.g;
     g.clear();
     const n = sim.karts.length;
-    setTxt(v.pos, String(k.rank)).setTint(k.rank === 1 ? C.rose : C.berry);
+    // Cambio de puesto: el número rebota (verde si subes, morado si bajas).
+    if (v.lastRank !== undefined && v.lastRank !== k.rank && sim.phase !== 'countdown') {
+      v.rankPop = 0.35; v.rankUp = k.rank < v.lastRank;
+    }
+    v.lastRank = k.rank;
+    v.rankPop = Math.max(0, (v.rankPop || 0) - dt);
+    const pop = v.rankPop > 0 ? 1 + Math.sin((v.rankPop / 0.35) * Math.PI) * 0.35 : 1;
+    setTxt(v.pos, String(k.rank)).setTint(v.rankPop > 0 ? (v.rankUp ? C.leafD : C.violet) : k.rank === 1 ? C.rose : C.berry).setScale(3 * pop);
+    moveTxt(v.pos, v.vx + 36, 29);
     setTxt(v.of, '/' + n);
     const lap = Math.min(sim.laps, Math.max(1, k.lap));
     setTxt(v.lap, 'VUELTA ' + lap + '/' + sim.laps);
