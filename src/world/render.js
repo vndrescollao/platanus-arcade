@@ -81,6 +81,7 @@ const UDEC = ['#f0e6cc', '#fff8e4', '#ccbea0', '#7a6e56'];
 
 // ---------- Suelo (vectores, antes de cuantizar) ----------
 export function drawFeatureVis(ctx, f) {
+  if (f.look) f = { ...f, type: f.look }; // decorado sin superficie que se pinta como otro tipo (calles de villa)
   const t = f.type;
   switch (t) {
     case 'forest': {
@@ -144,6 +145,7 @@ export function drawFeatureVis(ctx, f) {
       break;
     case 'walk': case 'pave': {
       // Senderos de parque en maicillo; galería y andén en baldosa.
+      if (f.bike) { drawShape(ctx, f, MC.track); if (f.kind === 'line') drawShape(ctx, { ...f, width: U * 2 }, MC.maicillo); break; }
       const urban = f.gallery || f.name === 'ANDÉN';
       drawShape(ctx, f, urban ? MC.pave : MC.maicillo);
       if (f.kind === 'line') drawShape(ctx, { ...f, width: Math.max(U * 2, f.width - 4 * U) }, urban ? MC.pave1 : MC.maicillo1);
@@ -199,7 +201,7 @@ export function drawFeatureVis(ctx, f) {
     case 'railway':
       drawShape(ctx, f, MC.ballast);
       break;
-    case 'pier':
+    case 'pier': case 'boardwalk':
       drawShape(ctx, f, MC.dirt1);
       break;
     case 'dirt':
@@ -268,13 +270,21 @@ class PixelPainter {
   ellipse(cx, cy, rx, ry, fn) {
     const X0 = this.X(cx - rx), X1 = this.X(cx + rx), Y0 = this.Y(cy - ry), Y1 = this.Y(cy + ry);
     const pcx = (cx - this.ox) * PXM, pcy = (cy - this.oy) * PXM, prx = rx * PXM, pry = ry * PXM;
+    // Tramos horizontales del mismo color en un solo fillRect (las elipses grandes, como el estadio, son miles de píxeles).
+    const c = this.c, xa = Math.max(X0, -2), xb = Math.min(X1, CHUNK * PXM + 2);
     for (let y = Math.max(Y0, -2); y <= Math.min(Y1, CHUNK * PXM + 2); y++) {
-      for (let x = Math.max(X0, -2); x <= Math.min(X1, CHUNK * PXM + 2); x++) {
-        const nx = (x + 0.5 - pcx) / prx, ny = (y + 0.5 - pcy) / pry;
-        const d = nx * nx + ny * ny;
-        if (d > 1) continue;
-        const col = fn(nx, ny, Math.sqrt(d), x, y);
-        if (col) { this.c.fillStyle = col; this.c.fillRect(x, y, 1, 1); }
+      const ny = (y + 0.5 - pcy) / pry;
+      let run = null, rx0 = 0;
+      for (let x = xa; x <= xb + 1; x++) {
+        let col = null;
+        if (x <= xb) {
+          const nx = (x + 0.5 - pcx) / prx, d = nx * nx + ny * ny;
+          if (d <= 1) col = fn(nx, ny, Math.sqrt(d), x, y) || null;
+        }
+        if (col !== run) {
+          if (run) { c.fillStyle = run; c.fillRect(rx0, y, x - rx0, 1); }
+          run = col; rx0 = x;
+        }
       }
     }
   }
@@ -347,11 +357,13 @@ function drawBuilding(P, f) {
   if (style === 'udec') {
     // pabellón universitario: cornisa terracota y lucarnas en fila
     fill(X0, Y0, w, 1, '#a85a3e'); fill(X0, Y1 - 1, w, 1, '#7a3a28'); fill(X0, Y0, 1, h, '#a85a3e'); fill(X1 - 1, Y0, 1, h, '#7a3a28');
+    if (w > 150 && h > 110) return drawUdecCourt(fill, rnd, X0, Y0, X1, Y1, T);
     const horiz = w >= h;
     if (horiz) for (let x = X0 + 8; x < X1 - 10; x += 12) { fill(x, Y0 + Math.floor(h / 2) - 3, 6, 6, '#7c96a4'); fill(x, Y0 + Math.floor(h / 2) - 3, 6, 1, '#c8dce4'); }
     else for (let y = Y0 + 8; y < Y1 - 10; y += 12) { fill(X0 + Math.floor(w / 2) - 3, y, 6, 6, '#7c96a4'); fill(X0 + Math.floor(w / 2) - 3, y, 6, 1, '#c8dce4'); }
     return;
   }
+  if (style === 'shop') return drawShopFront(fill, rnd, X0, Y0, X1, Y1, T, f);
   // losa con juntas de dilatación y manchas de humedad
   for (let x = X0 + 9; x < X1 - 4; x += 9) fill(x, Y0 + 4, 1, h - 8, lo);
   for (let y = Y0 + 9; y < Y1 - 4; y += 9) fill(X0 + 4, y, w - 8, 1, lo);
@@ -565,6 +577,161 @@ function drawPier(P, f) {
   for (const yy of [f.y0, f.y1 - 0.5]) { P.rect(f.x0 - 0.5, yy, f.x0, yy + 0.5, '#3a2818'); P.rect(f.x1, yy, f.x1 + 0.5, yy + 0.5, '#3a2818'); }
 }
 
+// Muelle manejable: tablones de madera perpendiculares al paso, con pilotes en los bordes.
+function drawBoardwalk(P, f) {
+  const horiz = f.x1 - f.x0 > f.y1 - f.y0;
+  P.rect(f.x0, f.y0, f.x1, f.y1, '#5a3e26');
+  if (horiz) {
+    for (let x = f.x0; x < f.x1; x += 0.67) P.rect(x, f.y0 + U, x + U * 3, f.y1 - U, (Math.floor(x * 3) % 2) ? '#c8965a' : '#b4844c');
+    for (let x = f.x0; x < f.x1; x += 6) { P.rect(x, f.y0 - 0.5, x + 0.5, f.y0, '#3a2818'); P.rect(x, f.y1, x + 0.5, f.y1 + 0.5, '#3a2818'); }
+    P.rect(f.x0, f.y0, f.x1, f.y0 + U, '#e8c088');
+  } else {
+    for (let y = f.y0; y < f.y1; y += 0.67) P.rect(f.x0 + U, y, f.x1 - U, y + U * 3, (Math.floor(y * 3) % 2) ? '#c8965a' : '#b4844c');
+    for (let y = f.y0; y < f.y1; y += 6) { P.rect(f.x0 - 0.5, y, f.x0, y + 0.5, '#3a2818'); P.rect(f.x1, y, f.x1 + 0.5, y + 0.5, '#3a2818'); }
+    P.rect(f.x0, f.y0, f.x0 + U, f.y1, '#e8c088');
+  }
+}
+
+// Cancha de fútbol (pasto cortado a franjas) o de básquetbol (cemento), con líneas blancas.
+function drawField(P, f) {
+  const x0 = f.x - f.w / 2, y0 = f.y - f.h / 2, x1 = f.x + f.w / 2, y1 = f.y + f.h / 2;
+  const foot = f.d === 'field';
+  if (foot) for (let x = x0; x < x1; x += 4) P.rect(x, y0, Math.min(x1, x + 4), y1, Math.floor((x - x0) / 4) % 2 ? MC.mow : MC.mow1);
+  else { P.rect(x0, y0, x1, y1, '#d0603e'); P.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, '#3f7fbf'); }
+  const W = '#f4f2e6', L = 2 * U;
+  const lx0 = x0 + 1, ly0 = y0 + 1, lx1 = x1 - 1, ly1 = y1 - 1;
+  P.rect(lx0, ly0, lx1, ly0 + L, W); P.rect(lx0, ly1 - L, lx1, ly1, W); P.rect(lx0, ly0, lx0 + L, ly1, W); P.rect(lx1 - L, ly0, lx1, ly1, W);
+  P.rect(f.x - U, ly0, f.x + U, ly1, W);
+  const r = foot ? 5 : 2.4;
+  P.ellipse(f.x, f.y, r, r, (nx, ny, d) => (d > 0.82 ? W : null));
+  const bw = foot ? 7 : 3.4, bd = foot ? 9 : 4.8;
+  for (const [ex, s] of [[lx0, 1], [lx1, -1]]) {
+    const a = s > 0 ? ex : ex - bd, b = s > 0 ? ex + bd : ex;
+    P.rect(a, f.y - bw, b, f.y - bw + L, W); P.rect(a, f.y + bw - L, b, f.y + bw, W);
+    P.rect(s > 0 ? b - L : a, f.y - bw, s > 0 ? b : a + L, f.y + bw, W);
+    if (foot) { P.rect(s > 0 ? ex - 1.2 : ex, f.y - 2.6, s > 0 ? ex : ex + 1.2, f.y + 2.6, '#e8e8e8'); }
+    else P.ellipse(s > 0 ? ex + 1.4 : ex - 1.4, f.y, 0.5, 0.5, () => '#ff8a2a');
+  }
+}
+
+// Quitasol de playa a gajos, con toalla al lado y sombra suave.
+function drawUmbrella(P, f) {
+  const r = f.r || 1.5, c = typeof f.c === 'number' ? ['#ff6ec7', '#ff4a4a', '#3cc8f0', '#ffd84a', '#7cf07a'][f.c % 5] : f.c || '#ff6ec7', a = (f.v || 0) * 0.7;
+  const tw = ['#3cc8f0', '#ffd84a', '#7cf07a', '#ff9a3c'][(f.v || 0) % 4];
+  const tx = f.x + r * 0.9, ty = f.y + r * 0.4;
+  P.rect(tx, ty, tx + 1, ty + 2, tw);
+  for (let y = ty; y < ty + 2; y += 0.67) P.rect(tx, y, tx + 1, y + U, '#ffffff');
+  P.ellipse(f.x + 0.6, f.y + 0.6, r, r * 0.8, () => '#c9a464');
+  P.ellipse(f.x, f.y, r, r, (nx, ny, d) => {
+    if (d > 0.88) return '#3a2a2a';
+    if (d < 0.14) return '#f6f1e0';
+    const seg = Math.floor((Math.atan2(ny, nx) + Math.PI + a) / (Math.PI / 4)) % 2;
+    const base = seg ? c : '#f6f1e0';
+    return (nx + ny < -0.5 && d > 0.5) ? lighten(base) : base;
+  });
+}
+function lighten(hex) {
+  if (hex[0] !== '#') return hex;
+  const n = parseInt(hex.slice(1), 16), m = (v) => Math.min(255, v + 28);
+  return '#' + [m(n >> 16), m((n >> 8) & 255), m(n & 255)].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+// Pabellón grande de la UdeC: claustro con patio jardín al centro, lucarnas alrededor y máquinas en el techo.
+function drawUdecCourt(fill, rnd, X0, Y0, X1, Y1, T) {
+  const [base, hi, lo] = T, w = X1 - X0, h = Y1 - Y0;
+  const m = Math.max(30, Math.floor(Math.min(w, h) * 0.26));
+  const px0 = X0 + m, py0 = Y0 + m, px1 = X1 - m, py1 = Y1 - m;
+  // juntas de losa en el ala
+  for (let x = X0 + 12; x < X1 - 6; x += 12) { fill(x, Y0 + 4, 1, m - 8, lo); fill(x, py1 + 4, 1, m - 8, lo); }
+  for (let y = Y0 + 12; y < Y1 - 6; y += 12) { fill(X0 + 4, y, m - 8, 1, lo); fill(px1 + 4, y, m - 8, 1, lo); }
+  // lucarnas en el eje de cada ala
+  const sky = (x, y) => { fill(x + 1, y + 1, 6, 4, '#4a4a42'); fill(x, y, 6, 4, '#7c96a4'); fill(x, y, 6, 1, '#c8dce4'); fill(x + 2, y + 1, 1, 3, '#a8c0cc'); };
+  for (let x = X0 + 10; x < X1 - 14; x += 14) { sky(x, Y0 + Math.floor(m / 2) - 2); sky(x, py1 + Math.floor(m / 2) - 2); }
+  for (let y = py0 + 6; y < py1 - 8; y += 14) { sky(X0 + Math.floor(m / 2) - 3, y); sky(px1 + Math.floor(m / 2) - 3, y); }
+  // sala de máquinas y equipos de clima
+  for (let i = 0; i < 3; i++) {
+    const bx = X0 + 6 + Math.floor(rnd() * (w - 26)), by = rnd() < 0.5 ? Y0 + 4 : py1 + 4;
+    fill(bx + 2, by + 2, 12, 8, '#2e2c28'); fill(bx, by, 12, 8, lo); fill(bx + 1, by + 1, 10, 6, '#d8d4c8');
+    for (let k = 0; k < 3; k++) { fill(bx + 2 + k * 3, by + 2, 2, 2, '#3a3a36'); }
+  }
+  // patio: sombra del alero, jardín, cruz de senderos, pileta y árboles
+  fill(px0 - 1, py0 - 1, px1 - px0 + 2, py1 - py0 + 2, '#5a5446');
+  fill(px0, py0, px1 - px0, py1 - py0, '#5c9a3e');
+  fill(px0, py0, px1 - px0, 3, '#3e6e2a'); fill(px0, py0, 3, py1 - py0, '#3e6e2a');
+  for (let y = py0 + 3; y < py1; y += 4) for (let x = px0 + 3 + ((y >> 2) % 2) * 2; x < px1; x += 4) fill(x, y, 1, 1, '#6aa846');
+  const cx = (px0 + px1) >> 1, cy = (py0 + py1) >> 1;
+  fill(px0, cy - 2, px1 - px0, 5, '#e8d8b4'); fill(cx - 2, py0, 5, py1 - py0, '#e8d8b4');
+  fill(px0, cy + 3, px1 - px0, 1, '#c8b48c'); fill(cx + 3, py0, 1, py1 - py0, '#c8b48c');
+  for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const d = x * x + y * y; if (d <= 36) fill(cx + x, cy + y, 1, 1, d > 25 ? '#d8d0bc' : d > 9 ? '#4aa8d8' : '#9ad8f0'); }
+  const tree = (x, y, r, a, b) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const d = i * i + j * j; if (d <= r * r) { fill(x + i + 2, y + j + 2, 1, 1, '#2a4a20'); } }
+    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const d = i * i + j * j; if (d <= r * r) fill(x + i, y + j, 1, 1, i + j < -r * 0.4 ? b : a); } };
+  const qx = [(px0 + cx) >> 1, (cx + px1) >> 1], qy = [(py0 + cy) >> 1, (cy + py1) >> 1];
+  for (const x of qx) for (const y of qy) {
+    if (rnd() < 0.5) tree(x, y, 5, '#8a5cc8', '#b48ae8'); else tree(x, y, 5, '#3e7a2e', '#6aaa48');
+    fill(x - 9, y + 7, 3, 2, SP.fPink); fill(x + 7, y - 8, 2, 2, '#ffd84a');
+  }
+}
+
+// Locales comerciales: losa, toldo a rayas hacia la calle y letrero de colores.
+const AWN = ['#e2483a', '#2f86e8', '#2fa860', '#ff9a3c', '#c84aa8', '#ffd040'];
+function drawShopFront(fill, rnd, X0, Y0, X1, Y1, T, f) {
+  const [base, hi, lo] = T, w = X1 - X0, h = Y1 - Y0;
+  for (let i = 0; i < (w * h) / 30; i++) fill(X0 + 3 + Math.floor(rnd() * (w - 6)), Y0 + 3 + Math.floor(rnd() * (h - 6)), 1, 1, rnd() < 0.6 ? lo : hi);
+  const side = f.front || 's', col = AWN[(f.tone || 0) % AWN.length], D = 7;
+  const horiz = side === 'n' || side === 's';
+  const ax = horiz ? X0 : side === 'w' ? X0 - D : X1, ay = horiz ? (side === 'n' ? Y0 - D : Y1) : Y0;
+  const aw = horiz ? w : D, ah = horiz ? D : h;
+  fill(ax + (horiz ? 0 : 2), ay + (horiz ? 2 : 0), aw, ah, '#3a3430');
+  for (let k = 0; k < (horiz ? aw : ah); k++) {
+    const c = Math.floor(k / 4) % 2 ? '#f6f1e0' : col;
+    if (horiz) fill(ax + k, ay, 1, ah, c); else fill(ax, ay + k, aw, 1, c);
+  }
+  if (horiz) fill(ax, side === 'n' ? ay : ay + ah - 1, aw, 1, '#2a2420'); else fill(side === 'w' ? ax : ax + aw - 1, ay, 1, ah, '#2a2420');
+  // letrero sobre la losa, pegado al frente
+  const sl = Math.min(horiz ? w - 8 : h - 8, 40);
+  const sx = horiz ? X0 + Math.floor((w - sl) / 2) : side === 'w' ? X0 + 2 : X1 - 7, sy = horiz ? (side === 'n' ? Y0 + 2 : Y1 - 7) : Y0 + Math.floor((h - sl) / 2);
+  const sw = horiz ? sl : 5, sh = horiz ? 5 : sl;
+  fill(sx, sy, sw, sh, '#1e1e2a');
+  for (let k = 1; k < (horiz ? sw : sh) - 1; k += 2) if (rnd() < 0.8) { const c = rnd() < 0.5 ? '#ffffff' : col; if (horiz) fill(sx + k, sy + 1 + Math.floor(rnd() * 2), 1, 2, c); else fill(sx + 1 + Math.floor(rnd() * 2), sy + k, 2, 1, c); }
+  // equipos de clima
+  for (let i = 0; i < 2; i++) { const bx = X0 + 5 + Math.floor(rnd() * Math.max(1, w - 16)), by = Y0 + 8 + Math.floor(rnd() * Math.max(1, h - 20)); fill(bx + 1, by + 1, 6, 5, '#2e2c28'); fill(bx, by, 6, 5, '#d0ccc0'); fill(bx + 2, by + 1, 2, 2, '#5a5a52'); }
+}
+
+// Estacionamiento en superficie: asfalto con demarcación blanca (los autos van como decos aparte).
+function drawParking(P, f) {
+  const x0 = f.x - f.w / 2, y0 = f.y - f.h / 2, x1 = f.x + f.w / 2, y1 = f.y + f.h / 2;
+  P.rect(x0, y0, x1, y1, '#8a8a84'); P.rect(x0 + U, y0 + U, x1 - U, y1 - U, '#5e5e5a');
+  const W = '#e8e6d8';
+  if (f.w >= f.h) {
+    for (const yy of [y0 + 0.5, y1 - 5.5]) for (let x = x0 + 1; x <= x1 - 1; x += 2.6) P.rect(x, yy, x + U, yy + 5, W);
+    if (f.h > 14) P.rect(x0 + 1, f.y - U / 2, x1 - 1, f.y + U / 2, '#d8c040');
+  } else {
+    for (const xx of [x0 + 0.5, x1 - 5.5]) for (let y = y0 + 1; y <= y1 - 1; y += 2.6) P.rect(xx, y, xx + 5, y + U, W);
+    if (f.w > 14) P.rect(f.x - U / 2, y0 + 1, f.x + U / 2, y1 - 1, '#d8c040');
+  }
+}
+
+// Graderías: escalones de asientos de colores con techo liviano.
+function drawGrada(P, f) {
+  const x0 = f.x - f.w / 2, y0 = f.y - f.h / 2, x1 = f.x + f.w / 2, y1 = f.y + f.h / 2;
+  P.rect(x0, y0, x1, y1, '#6a6a62');
+  const rows = Math.max(3, Math.floor((f.w >= f.h ? f.h : f.w) / 1.2));
+  for (let r = 0; r < rows; r++) {
+    const t = r / rows, c = r % 2 ? (f.c || '#2f6ad8') : '#e8e4d8';
+    if (f.w >= f.h) P.rect(x0 + 0.5, y0 + t * f.h + 0.2, x1 - 0.5, y0 + (r + 1) / rows * f.h - 0.2, r % 2 ? c : '#b8b4a8');
+    else P.rect(x0 + t * f.w + 0.2, y0 + 0.5, x0 + (r + 1) / rows * f.w - 0.2, y1 - 0.5, r % 2 ? c : '#b8b4a8');
+  }
+  if (f.w >= f.h) for (let x = x0 + 2; x < x1 - 1; x += 3) P.rect(x, y0 + 0.4, x + 1, y1 - 0.4, '#ffd040');
+}
+
+function drawPlayground(P, f) {
+  P.ellipse(f.x, f.y, 10, 8, (nx, ny, d) => (d > 0.93 ? '#8a6a3a' : '#e8cf96'));
+  P.rect(f.x - 6, f.y - 3, f.x - 1, f.y - 2, '#e2483a'); P.rect(f.x - 6, f.y - 3.4, f.x - 5.4, f.y - 1.6, '#3a3a40'); P.rect(f.x - 1.6, f.y - 3.4, f.x - 1, f.y - 1.6, '#3a3a40');
+  P.rect(f.x + 2, f.y - 5, f.x + 3.2, f.y + 1, '#2f86e8'); P.rect(f.x + 1.6, f.y - 5.6, f.x + 3.6, f.y - 4.6, '#ffd040');
+  P.ellipse(f.x + 1, f.y + 4, 2, 2, (nx, ny, d) => (d > 0.7 ? '#2a2a2a' : ((nx > 0) !== (ny > 0) ? '#ff6ec7' : '#7cf07a')));
+  P.ellipse(f.x - 4, f.y + 3.4, 1.6, 1.6, (nx, ny, d) => (d > 0.75 ? '#5a3e26' : '#e2c878'));
+}
+
 function drawZebra(P, f) {
   const half = f.len / 2 - 1;
   if (f.dir === 'v') { for (let x = -half; x < half; x += 1.2) P.rect(f.x + x, f.y - 1.4, f.x + x + 0.6, f.y + 1.4, '#e8e6d8'); }
@@ -663,7 +830,7 @@ const TIRE = (() => {
 })();
 const NB12 = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const LOW = new Set(['walk', 'lagoon', 'sandbar', 'lawn', 'ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'dirt']);
+const LOW = new Set(['vlow', 'walk', 'lagoon', 'sandbar', 'lawn', 'ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'boardwalk', 'dirt']);
 
 export class ChunkRenderer {
   constructor(scene, world, track, layerDepth = 0) {
@@ -781,7 +948,7 @@ export class ChunkRenderer {
       if (f.type === 'building' || f.type === 'bldg' || f.type === 'tree' || f.type === 'tower' || f.type === 'fountain' || f.type === 'basin' || f.type === 'rail') {
         shadowOf(sctx, f);
         high.push(f);
-      } else if (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier') high.push(f);
+      } else if (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier' || f.type === 'boardwalk') high.push(f);
     }
     for (const sp of this.track.specials) {
       if (Math.abs(sp.x - (x0 + CHUNK / 2)) < CHUNK && Math.abs(sp.y - (y0 + CHUNK / 2)) < CHUNK) drawSpecial(ctx, sp);
@@ -806,7 +973,7 @@ export class ChunkRenderer {
     lap('s3'); yield; t0 = performance.now();
     // Capa alta en píxeles enteros: vías, edificios, hitos, árboles (de norte a sur, para que se solapen bien).
     const P = new PixelPainter(ctx, x0, y0);
-    const order = (f) => (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier' ? 0 : f.type === 'deco' && (f.d === 'zebra' || f.d === 'flowers') ? 1 : f.type === 'deco' && (f.d === 'car' || f.d === 'reed' || f.d === 'boat' || f.d === 'lily') ? 2 : f.type === 'building' || f.type === 'bldg' ? 3 : f.type === 'rail' ? 4 : 5);
+    const order = (f) => (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier' || f.type === 'boardwalk' ? 0 : f.type === 'deco' && (f.d === 'zebra' || f.d === 'flowers' || f.d === 'field' || f.d === 'court' || f.d === 'playground' || f.d === 'parking' || f.d === 'grada') ? 1 : f.type === 'deco' && f.d === 'umbrella' ? 2 : f.type === 'deco' && (f.d === 'car' || f.d === 'reed' || f.d === 'boat' || f.d === 'lily') ? 2 : f.type === 'building' || f.type === 'bldg' ? 3 : f.type === 'rail' ? 4 : 5);
     high.sort((a, b) => order(a) - order(b) || ((a.y ?? a.bb[1]) - (b.y ?? b.bb[1])));
     // Celdas tapadas por edificios: donde la pista pasa por debajo (la Galería), se restituye el suelo.
     const bmask = new Uint8Array(CHUNK * CHUNK);
@@ -888,12 +1055,18 @@ export class ChunkRenderer {
         else if (f.d === 'flowers') P.img(flowerbed(Math.round(f.w * PXM), Math.round(f.h * PXM), f.seed || 0, f.round !== false), f.x, f.y);
         else if (f.d === 'zebra') drawZebra(P, f);
         else if (f.d === 'arch') drawArchLintel(P, f);
+        else if (f.d === 'field' || f.d === 'court') drawField(P, f);
+        else if (f.d === 'playground') drawPlayground(P, f);
+        else if (f.d === 'umbrella') drawUmbrella(P, f);
+        else if (f.d === 'parking') drawParking(P, f);
+        else if (f.d === 'grada') drawGrada(P, f);
         break;
       case 'tower': drawTower(P, f); break;
       case 'fountain': case 'basin': drawFountain(P, f); break;
       case 'raildeck': drawRaildeck(P, f); break;
       case 'railway': drawRailway(P, f); break;
       case 'pier': drawPier(P, f); break;
+      case 'boardwalk': drawBoardwalk(P, f); break;
       case 'rail': {
         // baranda: pilares y pasamanos
         const [a, b] = f.pts;
@@ -929,6 +1102,11 @@ export class ChunkRenderer {
     const wave = hex(MC.wave), water1 = hex(MC.water1);
     const ox = cx * n, oy = cy * n;
     const kw = key(water1), waterM = hex(MC.water), waterDk = hex(MC.waterD);
+    // Pasto con manchones grandes (más claro / más oscuro) en trama ordenada: nada de verde liso.
+    const PATCH = new Map([[MC.ground, [MC.grass, MC.grassLo]], [MC.grass, [MC.grassHi, MC.grassLo]], [MC.park, [MC.parkHi, MC.grass]], [MC.campus, [MC.parkHi, MC.grass]]]
+      .map(([b, [h, l]]) => [key(hex(b)), [hex(h), hex(l)]]));
+    const pf = new Float32Array(CHUNK * CHUNK).fill(NaN);
+    const field = (X, Y) => Math.sin(X * 0.083 + Y * 0.031) + Math.sin(X * 0.027 - Y * 0.071 + 1.3) + 0.7 * Math.sin(X * 0.19 + Y * 0.13 + 4.1) + 0.5 * Math.sin(X * 0.011 + Y * 0.017 + 2.2);
     const riv = (oy + yb) / PXM > RIVER.y0 && (oy + ya) / PXM < RIVER.y1;
     const rw = riv ? new Float32Array(CHUNK * CHUNK).fill(NaN) : null;
     let lastK = -1, lastList = null, lastWater = false;
@@ -960,6 +1138,13 @@ export class ChunkRenderer {
         }
         if (!lastList) continue;
         const v = NOISE[(((oy + y) & 255) << 8) | ((ox + x) & 255)];
+        const pc = PATCH.get(k);
+        if (pc) {
+          const mi = rowM + ((x / PXM) | 0);
+          if (Number.isNaN(pf[mi])) pf[mi] = field(Math.floor((ox + x) / PXM), Math.floor(Y));
+          const f = pf[mi] + (BAYER[brow + ((ox + x) & 3)] - 7.5) * 0.09;
+          if (f > 1.15 || f < -1.25) { const c = f > 0 ? pc[0] : pc[1]; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; if (v < 0.04) { const c2 = f > 0 ? pc[1] : pc[0]; d[i] = c2[0]; d[i + 1] = c2[1]; d[i + 2] = c2[2]; } continue; }
+        }
         let acc = 0;
         for (const [c, p] of lastList) { acc += p; if (v < acc) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; break; } }
       }

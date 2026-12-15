@@ -184,3 +184,143 @@ export function muralSprite(seed) {
     });
   });
 }
+
+// Puesto de feria: toldo de color con frutas y verduras a la vista (Mercado Cardonal).
+export function stallSprite(c) {
+  return memo('stall' + c, () => {
+    const col = [VC.red, VC.blue, VC.yellow, VC.green, VC.orange, VC.pink][c % 6];
+    const goods = ['#ef3e4a', '#ffd23f', '#2ec27e', '#ff8a3d', '#b892ff', '#7ad04a'];
+    const r = rng(c * 31 + 3);
+    return make(26, 22, (set) => {
+      for (let y = 0; y < 12; y++) for (let x = 0; x < 26; x++) set(x, y, y === 0 ? tint(col, 0.35) : y === 11 ? shade(col) : Math.floor(x / 3) % 2 ? col : '#ffffff');
+      for (let y = 12; y < 22; y++) for (let x = 1; x < 25; x++) set(x, y, y === 21 || x === 1 || x === 24 ? VC.woodD : VC.wood);
+      for (let y = 13; y < 20; y += 2) for (let x = 3; x < 23; x += 2) { const g = goods[Math.floor(r() * goods.length)]; set(x, y, g); set(x + 1, y, shade(g)); }
+    });
+  });
+}
+
+// ---------- Playa (isla) ----------
+// Quitasol redondo a gajos de colores, visto desde arriba, con su sombra corta.
+export function umbrellaSprite(c) {
+  return memo('umb' + c, () => {
+    const pairs = [[VC.red, VC.white], [VC.yellow, VC.orange], [VC.teal, VC.white], [VC.pink, VC.white], [VC.blue, VC.yellow], [VC.green, VC.yellow]];
+    const [a, b] = pairs[c % pairs.length];
+    const R = 13, S = 2 * R + 3;
+    return make(S, S, (set) => {
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const dx = x - R - 1, dy = y - R - 1, d = Math.hypot(dx, dy);
+        if (d > R + 0.4) continue;
+        const seg = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 8) % 2;
+        let col = seg ? a : b;
+        if (d > R - 1) col = shade(col);
+        else if (dx + dy < -R * 0.6) col = tint(col, 0.35);
+        set(x, y, col);
+      }
+      set(R + 1, R + 1, VC.ink); set(R, R, VC.white);
+    });
+  });
+}
+// Reposera con toalla de color.
+export function chairSprite(c) {
+  return memo('chair' + c, () => {
+    const col = [VC.pink, VC.teal, VC.yellow, VC.orange, VC.lilac, VC.blue][c % 6];
+    return make(9, 16, (set) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 9; x++) {
+        const edge = x === 0 || x === 8 || y === 0 || y === 15;
+        set(x, y, edge ? VC.woodD : y < 5 ? tint(col, 0.25) : (y % 3 === 0 ? shade(col) : col));
+      }
+      for (let x = 2; x < 7; x++) set(x, 2, VC.white);
+    });
+  });
+}
+// Tabla de surf clavada en la arena.
+export function surfSprite(c) {
+  return memo('surf' + c, () => {
+    const col = [VC.yellow, VC.pink, VC.teal, VC.orange, VC.blue, VC.green][c % 6];
+    return make(7, 20, (set) => {
+      for (let y = 0; y < 20; y++) {
+        const hw = Math.round(3 * Math.sin(((y + 0.5) / 20) * Math.PI));
+        for (let x = 3 - hw; x <= 3 + hw; x++) set(x, y, x === 3 ? VC.white : x === 3 - hw ? tint(col, 0.4) : x === 3 + hw ? shade(col) : col);
+      }
+    });
+  });
+}
+// Roca redondeada (costa y selva).
+export function rockSprite(s) {
+  return memo('rock' + s, () => {
+    const r = rng(s * 13 + 7), R = 4 + (s % 4) * 1.5, S = Math.ceil(R * 2 + 3);
+    return make(S, S, (set) => {
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const dx = x - S / 2, dy = (y - S / 2) * 1.15, d = Math.hypot(dx, dy) / R + (r() - 0.5) * 0.08;
+        if (d > 1) continue;
+        set(x, y, d > 0.85 ? '#6a6070' : dx + dy < -R * 0.4 ? '#c8bcc0' : '#9a8e98');
+      }
+    });
+  });
+}
+
+// ---------- Selva (isla) ----------
+// Platanera: hojas anchas y largas que salen del centro, verde lima con la nervadura clara.
+export function bananaSprite(v) {
+  return memo('banana' + v, () => {
+    const r = rng(v * 41 + 9), S = 31, c = 15;
+    return make(S, S, (set) => {
+      const n = 6 + (v % 2);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + r() * 0.5, len = 11 + r() * 3;
+        for (let s = 1; s < len; s += 0.4) {
+          const t = s / len, w = Math.sin(t * Math.PI) * 3.2, nx = -Math.sin(a), ny = Math.cos(a);
+          const x = c + Math.cos(a) * s, y = c + Math.sin(a) * s;
+          for (let k = -w; k <= w; k += 0.5) {
+            const lit = Math.cos(a + Math.PI * 0.75);
+            const col = Math.abs(k) < 0.5 ? '#d8f08a' : Math.abs(k) > w - 0.6 ? '#3e8a2e' : lit > 0.2 ? '#9ad84a' : lit > -0.4 ? '#76c23c' : '#5aa632';
+            set(x + nx * k, y + ny * k, col);
+          }
+          if (t > 0.5 && (Math.floor(s * 2) + i) % 5 === 0) set(x + nx * w, y + ny * w, null);
+        }
+      }
+      set(c, c, '#5a7a2a'); set(c + 1, c, '#5a7a2a');
+    });
+  });
+}
+// Helecho: frondas finas y oscuras, bajo los árboles.
+export function fernSprite(v) {
+  return memo('fern' + v, () => {
+    const r = rng(v * 59 + 3), S = 19, c = 9;
+    return make(S, S, (set) => {
+      const n = 7;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + r() * 0.4, len = 7 + r() * 2;
+        for (let s = 0.5; s < len; s += 0.5) {
+          const x = c + Math.cos(a) * s, y = c + Math.sin(a) * s, nx = -Math.sin(a), ny = Math.cos(a), w = (1 - s / len) * 2.2;
+          set(x, y, '#2f7a3a');
+          if (Math.floor(s * 2) % 2 === 0) { set(x + nx * w, y + ny * w, '#4aa04a'); set(x - nx * w, y - ny * w, '#3a8c42'); }
+        }
+      }
+    });
+  });
+}
+// Columna de piedra caída con musgo (ruinas).
+export function columnSprite(q) {
+  return memo('column' + q, () => {
+    const cv = make(24, 9, (set) => {
+      for (let x = 0; x < 24; x++) for (let y = 0; y < 9; y++) {
+        const end = x < 2 || x > 21;
+        let col = y === 0 || y === 8 ? '#7a7464' : y < 3 ? '#d8d0bc' : y > 6 ? '#a49c88' : '#c0b8a2';
+        if (end) col = '#8a8270';
+        if (x % 6 === 0 && !end) col = '#9a927e';
+        if ((x * 7 + y * 3) % 11 === 0) col = '#6aa84a';
+        set(x, y, col);
+      }
+    });
+    return rot90(cv, q);
+  });
+}
+// Fogata del caserío con piedras alrededor.
+export function fireSprite() {
+  return memo('fire', () => make(13, 13, (set) => {
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; set(6 + Math.cos(a) * 5, 6 + Math.sin(a) * 5, '#8a8270'); set(6 + Math.cos(a) * 4.5, 6 + Math.sin(a) * 4.5, '#a49c88'); }
+    for (let y = 3; y < 10; y++) for (let x = 3; x < 10; x++) { const d = Math.hypot(x - 6, y - 6); if (d < 3.2) set(x, y, d < 1.2 ? '#fff2a0' : d < 2.2 ? '#ffb030' : '#ef5a2a'); }
+    set(4, 8, '#6a4220'); set(8, 4, '#6a4220');
+  }));
+}

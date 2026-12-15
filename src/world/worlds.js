@@ -7,11 +7,13 @@
 // Los mundos se construyen al pedirlos por primera vez y quedan en caché.
 import { buildWorld, WORLD } from './map.js';
 import { buildValpo } from './valpo.js';
+import { buildIsla } from './isla.js';
 import { ChunkRenderer, drawOverview } from './render.js';
 
 const BUILDERS = {
   conce: { name: 'CONCEPCIÓN', build: buildWorld },
   valpo: { name: 'VALPARAÍSO', build: buildValpo },
+  isla: { name: 'ISLA', build: buildIsla },
 };
 const cache = {};
 

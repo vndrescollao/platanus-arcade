@@ -161,9 +161,11 @@ export class WorldRenderer extends ChunkRenderer {
     }
     for (let k = 0; k < 4; k++) { ctx.putImageData(img, 0, 0, 0, (k * n) / 4, n, n / 4); if (k < 3) { lap('put'); yield; t0 = performance.now(); } }
     lap('put'); yield; t0 = performance.now();
+    tb = performance.now();
     for (const [s, f] of sprites) {
       const cv = typeof s === 'function' ? s() : s;
       ctx.drawImage(cv, Math.round((f.x - x0) * PXM - cv.width / 2), Math.round((f.y - y0) * PXM - cv.height / 2));
+      if (performance.now() - tb > 2.5) { lap('sprites'); yield; t0 = performance.now(); tb = t0; }
     }
     lap('sprites'); yield; t0 = performance.now();
     const img2 = ctx.getImageData(0, 0, n, n);

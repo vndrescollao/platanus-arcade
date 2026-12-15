@@ -7,6 +7,9 @@
 //   flags:  [{ x, y, c }]                c: 'cl'
 //   trains: [{ pts: [[x, y], [x, y]], period, cars, len }]
 //   lifts:  [{ a: [x, y], b: [x, y], period }]   dos carros que suben y bajan contrapesados
+//   turtles: [[x, y]]                    tortugas marinas que nadan en círculos
+//   falls:  [{ x, y, w, h }]             cascada con chorros que caen
+// Si el mundo trae world.isWater(x, y), los destellos lo usan en vez de las zonas rectangulares.
 // Todo se dibuja con sprites de Phaser a 6 px por metro y se oculta lejos de las cámaras.
 import { PXM } from '../config.js';
 import { make, shade, tint, VC } from '../gfx/worldsprites.js';
@@ -101,6 +104,28 @@ function trainCanvas(len) {
     for (let x = 30; x < W - 30; x += 48) for (let k = 0; k < 6; k++) set(x + k, H / 2, '#2a2238'); // pantógrafos
   });
 }
+function turtleCanvas(f) {
+  return make(13, 15, (set) => {
+    const fl = f ? 1 : 0;
+    for (const [x, y] of [[1 - fl, 3 + fl], [11 + fl, 3 + fl], [2 + fl, 11 - fl], [10 - fl, 11 - fl]]) { set(x, y, '#5aa06a'); set(x + (x < 6 ? 1 : -1), y, '#5aa06a'); }
+    for (let y = 0; y < 3; y++) for (let x = 5; x < 8; x++) set(x, y, '#6ab87a');
+    set(5, 0, '#2a2238'); set(7, 0, '#2a2238');
+    for (let y = 3; y < 13; y++) for (let x = 2; x < 11; x++) {
+      const d = Math.hypot((x - 6) / 4.5, (y - 7.8) / 5);
+      if (d > 1) continue;
+      set(x, y, d > 0.82 ? '#3a6a3a' : (x + y) % 4 === 0 ? '#c8a04a' : x + y < 11 ? '#9ac85a' : '#6aa04a');
+    }
+  });
+}
+function fallsCanvas(w, h, f) {
+  const W = Math.round(w * PXM), H = Math.round(h * PXM);
+  return make(W, H, (set) => {
+    for (let x = 0; x < W; x += 2) for (let y = 0; y < H; y++) {
+      const k = (y + f * 4 + (x * 7) % 11) % 12;
+      if (k < 5) set(x, y, k < 2 ? '#ffffff' : '#bff8ff', 200);
+    }
+  });
+}
 function liftCanvas() {
   return make(18, 24, (set) => {
     for (let y = 0; y < 24; y++) for (let x = 0; x < 18; x++) {
@@ -118,6 +143,7 @@ export class Ambient {
     this.scene = scene;
     const A = world.ambient || {};
     this.A = A;
+    this.waterFn = world.isWater || null;
     const r = rng(9911);
     this.r = r;
     for (let f = 0; f < 2; f++) tex(scene, 'amb-gull' + f, () => gullCanvas(f));
@@ -127,7 +153,7 @@ export class Ambient {
 
     // Destellos: un grupo fijo que se reubica alrededor de cada cámara sobre el agua.
     this.sparks = [];
-    if (A.water && A.water.length) for (let i = 0; i < 70; i++) this.sparks.push({ img: add(0, 0, 'amb-spark0', 0.5).setVisible(false), t: r() * 3, x: 0, y: 0 });
+    if ((A.water && A.water.length) || this.waterFn) for (let i = 0; i < 70; i++) this.sparks.push({ img: add(0, 0, 'amb-spark0', 0.5).setVisible(false), t: r() * 3, x: 0, y: 0 });
     // Gaviotas
     this.gulls = [];
     for (const g of A.gulls || []) for (let i = 0; i < g.n; i++) {
@@ -150,9 +176,15 @@ export class Ambient {
     });
     tex(scene, 'amb-lift', liftCanvas);
     this.lifts = (A.lifts || []).map((l) => ({ ...l, c1: add(l.a[0], l.a[1], 'amb-lift', 2.6), c2: add(l.b[0], l.b[1], 'amb-lift', 2.6) }));
+    for (let f = 0; f < 2; f++) tex(scene, 'amb-turtle' + f, () => turtleCanvas(f));
+    this.turtles = (A.turtles || []).map(([x, y], i) => ({ x0: x, y0: y, ph: i * 1.9, r: 5 + (i % 3) * 3, img: add(x, y, 'amb-turtle0', 0.7) }));
+    this.falls = (A.falls || []).map((fa, i) => {
+      for (let f = 0; f < 3; f++) tex(scene, `amb-falls${i}-${f}`, () => fallsCanvas(fa.w, fa.h, f));
+      return { i, img: add(fa.x, fa.y, `amb-falls${i}-0`, 2.7).setAlpha(0.85) };
+    });
   }
 
-  inWater(x, y) { for (const [a, b, c, d] of this.A.water) if (x > a && x < c && y > b && y < d) return true; return false; }
+  inWater(x, y) { if (this.waterFn) return this.waterFn(x, y); for (const [a, b, c, d] of this.A.water) if (x > a && x < c && y > b && y < d) return true; return false; }
 
   update(time, dt, views) {
     const t = time / 1000;
@@ -199,6 +231,11 @@ export class Ambient {
         c.setPosition(x, y).setRotation(Math.atan2(by - ay, bx - ax) + (dir > 0 ? 0 : Math.PI)).setVisible(s > -tr.len && s < L + tr.len);
       });
     }
+    for (const tu of this.turtles) {
+      const a = t * 0.08 + tu.ph, x = tu.x0 + Math.cos(a) * tu.r * 3, y = tu.y0 + Math.sin(a) * tu.r * 2;
+      tu.img.setPosition(x, y).setRotation(a + Math.PI).setTexture('amb-turtle' + (Math.sin(t * 3 + tu.ph) > 0 ? 1 : 0));
+    }
+    for (const fa of this.falls) fa.img.setTexture(`amb-falls${fa.i}-${Math.floor(t * 8) % 3}`);
     for (const l of this.lifts) {
       const u = (Math.sin((t / l.period) * Math.PI * 2) + 1) / 2;
       l.c1.setPosition(l.a[0] - 1.3 + (l.b[0] - l.a[0]) * u, l.a[1] + (l.b[1] - l.a[1]) * u);
@@ -207,7 +244,7 @@ export class Ambient {
   }
 
   destroy() {
-    const all = [...this.sparks.map((s) => s.img), ...this.gulls.flatMap((g) => [g.img, g.sh]), ...this.boats.map((b) => b.img), ...this.lions.map((l) => l.img), ...this.flags.map((f) => f.img), ...this.trains.flatMap((t) => t.cars), ...this.lifts.flatMap((l) => [l.c1, l.c2])];
+    const all = [...this.sparks.map((s) => s.img), ...this.gulls.flatMap((g) => [g.img, g.sh]), ...this.boats.map((b) => b.img), ...this.lions.map((l) => l.img), ...this.flags.map((f) => f.img), ...this.trains.flatMap((t) => t.cars), ...this.lifts.flatMap((l) => [l.c1, l.c2]), ...this.turtles.map((tu) => tu.img), ...this.falls.map((fa) => fa.img)];
     for (const o of all) o.destroy();
   }
 }

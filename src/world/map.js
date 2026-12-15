@@ -4,7 +4,7 @@
 // El ancho del río está comprimido (~600 m en vez de ~2 km) para que el circuito de los puentes sea jugable.
 import { rng, distToSeg } from '../util.js';
 
-export const WORLD = { w: 2700, h: 3300 };
+export const WORLD = { w: 2700, h: 3820 };
 
 // Calles perpendiculares al río (x constante), de noroeste a sureste.
 export const XST = [
@@ -88,7 +88,7 @@ export function buildWorld() {
   // Parque costanera poniente
   rect('park', 250, 1720, 692, 2238, 1);
   // Barrio norte (pasto entre lagunas y centro)
-  rect('park', 300, 380, 692, 690, 1);
+  rect('park', 345, 372, 745, 588, 1, { name: 'PARQUE TRES PASCUALAS' });
 
   // ---------- Manzanas del centro ----------
   for (let i = 0; i < XST.length - 1; i++) {
@@ -371,6 +371,267 @@ export function buildWorld() {
   addTrees(250, 1720, 692, 2238, 140, null, 2.6, 4.6, { platano: 4, palm: 1, rose: 1 });
   addTrees(300, 380, 692, 690, 90, (x, y) => Math.hypot((x - 520) / 100, (y - 520) / 68) > 1, 2.6, 4.6, { platano: 3, euca: 1 });
   addTrees(250, 2955, 1250, 2975, 40, null, 2.4, 3.6, { platano: 3, palm: 1 });
+
+  // =====================================================================================
+  // Circuitos nuevos. Van al final para que sus llamadas a R() no muevan nada de lo anterior,
+  // y fuera de las regiones de los circuitos existentes (centro, puentes, cerro).
+  // =====================================================================================
+  const newRoads = [];
+  const nroad = (type, pts, w, extra = {}) => {
+    if (type === 'road') line('sidewalk', pts, w + 7, 4);
+    line(type, pts, w, 5, extra);
+    for (let i = 0; i < pts.length - 1; i++) newRoads.push([...pts[i], ...pts[i + 1], w / 2]);
+  };
+  const nearNew = (x, y, m) => newRoads.some(([ax, ay, bx, by, hw]) => distToSeg(x, y, ax, ay, bx, by).d < hw + m);
+  // Barrio: manzanas con pasajes de 8 m, veredas y casas pareadas alrededor de cada manzana.
+  const barrio = (x0, y0, x1, y1, bw = 64, bh = 52, skip = null) => {
+    for (let bx = x0; bx + bw <= x1 + 1; bx += bw) {
+      for (let by = y0; by + bh <= y1 + 1; by += bh) {
+        const a = bx + 4, b = by + 4, c = bx + bw - 4, d = by + bh - 4;
+        const pts = [[a, b], [c, b], [a, d], [c, d], [(a + c) / 2, (b + d) / 2], [(a + c) / 2, b], [(a + c) / 2, d], [a, (b + d) / 2], [c, (b + d) / 2]];
+        if (skip && pts.some(([x, y]) => skip(x, y))) continue;
+        if (pts.some(([x, y]) => nearNew(x, y, 4))) {
+          // Manzana cortada por el circuito: plaza de barrio con árboles y flores.
+          rect('park', a, b, c, d, 1);
+          for (let k = 0; k < 7; k++) {
+            const x = a + 4 + D() * (c - a - 8), y = b + 4 + D() * (d - b - 8);
+            if (nearNew(x, y, 5)) continue;
+            if (k < 5) deco('stree', x, y, { canopy: 2.4 + D() * 1.6, sp: D() < 0.4 ? 'jaca' : D() < 0.6 ? 'rose' : 'platano', r: 6 });
+            else deco('flowers', x, y, { w: 6, h: 4, seed: k + Math.floor(x), round: true });
+          }
+          continue;
+        }
+        rect('sidewalk', a, b, c, d, 2);
+        const dep = Math.min(16, (d - b) / 2 - 4);
+        for (const [ya, top] of [[b + 2, true], [d - 2 - dep, false]]) {
+          let x = a + 2;
+          while (x < c - 6) {
+            const w = 7 + Math.floor(R() * 6), v = R();
+            const xe = Math.min(c - 2, x + w);
+            if (xe - x > 4) {
+              const st = v < 0.48 ? 'tile' : v < 0.8 ? 'zinc' : v < 0.95 ? 'flat' : 'garden';
+              rect('building', x + 0.5, ya, xe - 0.5, ya + dep - (D() < 0.3 ? 2 : 0), 3, { h: st === 'flat' ? 6 + Math.floor(D() * 5) : 3 + Math.floor(D() * 2), style: st, tone: Math.floor(D() * 4), house: true });
+              if (D() < 0.35) deco('stree', (x + xe) / 2, top ? ya + dep + 2.6 : ya - 2.6, { canopy: 1.8 + D() * 1.2, sp: D() < 0.3 ? 'rose' : D() < 0.45 ? 'jaca' : 'platano', r: 4 });
+            }
+            x = xe;
+          }
+        }
+        if (D() < 0.6) deco('car', a + 6 + D() * (c - a - 12), b - 2.2, { c: Math.floor(D() * 8), vert: false, r: 4 });
+      }
+    }
+    for (let bx = x0; bx <= x1; bx += bw) line('road', [[bx, y0], [bx, y1]], 8, 5);
+    for (let by = y0; by <= y1; by += bh) line('road', [[x0, by], [x1, by]], 8, 5);
+  };
+  // ---------- 1. Laguna Las Tres Pascualas (barrio de casas alrededor de la laguna) ----------
+  {
+    nroad('road', [[300, 220], [800, 220]], 18, { name: 'LOS CARRERA', avenue: true });
+    nroad('road', [[760, 210], [782, 320], [760, 420], [760, 610]], 16, { name: 'JANEQUEO' });
+    nroad('road', [[300, 600], [710, 600]], 18, { name: 'PAICAVÍ', avenue: true });
+    nroad('road', [[330, 200], [330, 620]], 16, { name: 'MANUEL RODRÍGUEZ' });
+    label('LOS CARRERA', 450, 220, 0); label('LOS CARRERA', 640, 220, 0);
+    label('JANEQUEO', 762, 500, Math.PI / 2); label('PAICAVÍ', 480, 600, 0);
+    label('MANUEL RODRÍGUEZ', 330, 300, Math.PI / 2); label('MANUEL RODRÍGUEZ', 330, 480, Math.PI / 2);
+    // Muelle sobre la laguna (atajo) y senderos del parque hasta las calles
+    nroad('pave', [[752, 520], [615, 520]], 10, { name: 'PASEO LAGUNA' });
+    nroad('pave', [[425, 520], [338, 520]], 10);
+    rect('boardwalk', 422, 515, 618, 525, 5);
+    newRoads.push([422, 520, 618, 520, 5]);
+    // Callejón de tierra entre las casas (atajo)
+    nroad('dirt', [[330, 380], [450, 300], [560, 220]], 11, { name: 'CALLEJÓN' });
+    // Manzana norte (entre Los Carrera y el parque): pasajes y casas, el callejón la cruza en diagonal
+    barrio(340, 232, 752, 380, 59, 49);
+    barrio(20, 0, 900, 208, 64, 52);
+    barrio(20, 208, 318, 900, 60, 52);
+    barrio(342, 610, 690, 900, 58, 52);
+    barrio(792, 232, 900, 592, 54, 60);
+    // Canchas del parque (fútbol y básquetbol) y juegos infantiles
+    deco('field', 640, 410, { w: 64, h: 40, r: 40 });
+    deco('court', 420, 412, { w: 28, h: 16, r: 20 });
+    deco('playground', 690, 560, { r: 12 });
+    // Paseo peatonal alrededor de la laguna
+    line('walk', ellipse(520, 520, 112, 78, 40, true), 4, 4);
+    // Laguna: patos y botes de paseo, flores en el borde
+    [[480, 500, 0], [560, 545, 1], [500, 560, 0]].forEach(([x, y, v]) => deco('boat', x, y, { v, r: 4 }));
+    for (let k = 0; k < 10; k++) { const t = (k / 10) * Math.PI * 2; deco('flowers', 520 + Math.cos(t) * 112, 520 + Math.sin(t) * 76, { w: 8, h: 5, seed: 20 + k, round: true }); }
+  }
+
+  // Locales comerciales en fila (toldo hacia la calle) y estacionamientos con autos.
+  const shops = (x0, y0, x1, y1, front, n) => {
+    const horiz = front === 'n' || front === 's', L = (horiz ? x1 - x0 : y1 - y0) / n;
+    for (let i = 0; i < n; i++) {
+      const a = (horiz ? x0 : y0) + i * L + 0.6, b = a + L - 1.2;
+      if (horiz) rect('bldg', a, y0, b, y1, 3, { h: 5 + Math.floor(D() * 3), style: 'shop', front, tone: Math.floor(D() * 6) });
+      else rect('bldg', x0, a, x1, b, 3, { h: 5 + Math.floor(D() * 3), style: 'shop', front, tone: Math.floor(D() * 6) });
+    }
+  };
+  const parking = (x0, y0, x1, y1, fill = 0.6) => {
+    const w = x1 - x0, h = y1 - y0;
+    deco('parking', (x0 + x1) / 2, (y0 + y1) / 2, { w, h, r: Math.max(w, h) / 2 });
+    if (w >= h) { for (let x = x0 + 2.3; x < x1 - 1; x += 2.6) for (const y of [y0 + 3, y1 - 3]) if (D() < fill) deco('car', x, y, { c: Math.floor(D() * 8), vert: true, r: 3 }); }
+    else { for (let y = y0 + 2.3; y < y1 - 1; y += 2.6) for (const x of [x0 + 3, x1 - 3]) if (D() < fill) deco('car', x, y, { c: Math.floor(D() * 8), vert: false, r: 3 }); }
+  };
+  // Villa de decorado (sin colisión): calles y casas que solo se pintan, para rellenar sin tocar la pista.
+  const villa = (x0, y0, x1, y1, bh = 34, opts = {}) => {
+    const st = (x, y, xx, yy, w) => F.push({ kind: 'line', type: 'vlow', look: 'road', pts: [[x, y], [xx, yy]], width: w, layer: 5, bb: [Math.min(x, xx) - w, Math.min(y, yy) - w, Math.max(x, xx) + w, Math.max(y, yy) + w] });
+    for (let by = y0; by + bh <= y1 + 1; by += bh) {
+      const a = y0 === by ? by : by + 4, d = by + bh - 4, dep = Math.min(13, (d - a) / 2 - 1);
+      for (const [ya, top] of [[a, true], [d - dep, false]]) {
+        let x = x0 + 2;
+        while (x < x1 - 6) {
+          const w = 7 + Math.floor(D() * 6), xe = Math.min(x1 - 2, x + w), v = D();
+          if (xe - x > 4) {
+            const sty = v < 0.5 ? 'tile' : v < 0.82 ? 'zinc' : v < 0.95 ? 'flat' : 'garden';
+            rect('bldg', x + 0.5, ya, xe - 0.5, ya + dep - (D() < 0.3 ? 2 : 0), 3, { h: sty === 'flat' ? 6 : 3 + Math.floor(D() * 2), style: sty, tone: Math.floor(D() * 4), house: true });
+            if (D() < 0.4) deco('stree', (x + xe) / 2, top ? ya + dep + 2.2 : ya - 2.2, { canopy: 1.6 + D() * 1.2, sp: D() < 0.3 ? 'rose' : D() < 0.45 ? 'jaca' : 'platano', r: 4 });
+          }
+          x = xe;
+        }
+      }
+      if (by + bh + 3 < y1) st(x0, by + bh - 1, x1, by + bh - 1, 6);
+      if (D() < 0.7) deco('car', x0 + 8 + D() * (x1 - x0 - 16), by + bh - 2.4, { c: Math.floor(D() * 8), vert: false, r: 4 });
+    }
+    if (opts.cross) for (const cx of opts.cross) st(cx, y0, cx, y1, 6);
+  };
+  // ---------- 2. Collao: Av. Collao, Estadio Ester Roa, Laguna Lo Galindo y la UdeC ----------
+  {
+    nroad('road', [[2080, 140], [2640, 140]], 20, { name: 'AV. COLLAO', avenue: true });
+    nroad('road', [[2620, 130], [2620, 650]], 16, { name: 'LO GALINDO' });
+    nroad('road', [[2085, 640], [2630, 640]], 16, { name: 'EDMUNDO LARENAS' });
+    nroad('road', [[2095, 130], [2095, 650]], 14, { name: 'ESTEBAN ITURRA' });
+    label('AV. COLLAO', 2250, 140, 0); label('AV. COLLAO', 2480, 140, 0);
+    label('LO GALINDO', 2620, 420, Math.PI / 2); label('EDMUNDO LARENAS', 2350, 640, 0); label('ESTEBAN ITURRA', 2095, 260, Math.PI / 2);
+    // Estacionamiento del estadio (atajo en diagonal) y muelle de Lo Galindo
+    rect('plaza', 2500, 152, 2606, 250, 2, { name: 'ESTACIONAMIENTO' });
+    nroad('pave', [[2500, 140], [2560, 190], [2620, 250]], 14, { name: 'ESTACIONAMIENTO' });
+    nroad('pave', [[2620, 330], [2560, 400], [2470, 410]], 10, { name: 'PASEO LO GALINDO' });
+    rect('boardwalk', 2465, 410, 2475, 528, 5);
+    newRoads.push([2470, 410, 2470, 528, 5]);
+    nroad('pave', [[2470, 528], [2440, 600], [2400, 640]], 10);
+    for (let k = 0; k < 6; k++) deco('car', 2516 + k * 2.8, 236, { c: Math.floor(D() * 8), vert: true, r: 4 });
+    // Barrio de Collao: manzanas al norte de la avenida, al este de Lo Galindo y al sur de Larenas
+    barrio(1840, 0, 2700, 128, 62, 50);
+    barrio(2632, 128, 2700, 840, 68, 52);
+    barrio(2290, 652, 2632, 840, 58, 52);
+    // Banderas y faroles de la avenida
+    for (let x = 2110; x < 2620; x += 26) { deco('lamp', x, 128); deco('lamp', x + 13, 152.5); }
+    // Canchas de la UdeC y del Estadio, edificios del complejo deportivo
+    deco('field', 2200, 590, { w: 70, h: 44, r: 44 });
+    deco('court', 2560, 300, { w: 28, h: 16, r: 20 });
+    deco('court', 2560, 560, { w: 28, h: 16, r: 20 });
+    rect('bldg', 2290, 520, 2370, 572, 3, { h: 9, style: 'flat', tone: 2, name: 'GIMNASIO' });
+    rect('plaza', 2320, 330, 2520, 352, 2);
+    // Av. Collao: locales, estacionamientos del estadio y graderías de las canchas
+    shops(2118, 160, 2300, 176, 'n', 7);
+    parking(2306, 160, 2470, 194);
+    parking(2290, 206, 2324, 318);
+    shops(2250, 604, 2386, 620, 's', 5);
+    shops(2582, 520, 2600, 632, 'e', 4);
+    deco('grada', 2200, 562, { w: 60, h: 6, r: 32, c: '#e2483a' });
+    deco('grada', 2200, 618, { w: 60, h: 5, r: 32, c: '#2f6ad8' });
+    deco('grada', 2588, 300, { w: 6, h: 26, r: 16, c: '#ffd040' });
+    parking(2114, 196, 2140, 282);
+    for (let y = 300; y < 590; y += 12) deco('stree', 2104, y, { canopy: 2.6, sp: 'platano', r: 4 });
+    // Estacionamiento del estadio demarcado a ambos lados de la diagonal
+    parking(2504, 204, 2552, 246, 0.75); parking(2556, 154, 2604, 184, 0.75);
+    // Villa Collao entre la avenida y la UdeC, locales en Lo Galindo y Larenas
+    villa(2148, 198, 2282, 286, 30, { cross: [2215] });
+    shops(2582, 405, 2600, 515, 'e', 3);
+    shops(2446, 604, 2570, 620, 's', 4);
+    barrio(2084, 652, 2290, 756, 62, 52);
+    for (let x = 2330; x < 2500; x += 14) deco('stree', x, 346, { canopy: 2.4, sp: 'jaca', r: 4 });
+  }
+
+  // ---------- 3. San Pedro de la Paz: Laguna Grande, bosque de pinos y dunas ----------
+  {
+    poly('water', ellipse(760, 3520, 200, 92, 36), 1, { name: 'LAGUNA GRANDE' });
+    poly('lagoon', ellipse(760, 3520, 200, 92, 36), 2);
+    poly('sand', [...Array.from({ length: 15 }, (_, i) => { const t = Math.PI * (0.18 + 0.64 * (1 - i / 14)); return [760 + Math.cos(t) * 204, 3520 + Math.sin(t) * 98]; }), [1000, 3660], [940, 3688], [600, 3688], [520, 3660]], 1, { name: 'PLAYA' });
+    poly('forest', [[316, 3346], [560, 3346], [540, 3420], [430, 3460], [316, 3600]], 1, { name: 'BOSQUE DE PINOS' });
+    poly('sand', [[1110, 3560], [1234, 3540], [1234, 3684], [1060, 3684]], 1, { name: 'DUNAS' });
+    nroad('road', [[290, 3330], [1260, 3330]], 18, { name: 'PEDRO AGUIRRE CERDA', avenue: true });
+    nroad('road', [[1250, 3320], [1250, 3710]], 16, { name: 'LOS CANELOS' });
+    nroad('road', [[290, 3700], [1260, 3700]], 16, { name: 'COSTANERA LAGUNA GRANDE' });
+    nroad('road', [[300, 3320], [300, 3710]], 16, { name: 'MICHIMALONCO' });
+    label('PEDRO AGUIRRE CERDA', 520, 3330, 0); label('PEDRO AGUIRRE CERDA', 980, 3330, 0);
+    label('LOS CANELOS', 1250, 3520, Math.PI / 2); label('COSTANERA', 760, 3700, 0); label('MICHIMALONCO', 300, 3520, Math.PI / 2);
+    nroad('dirt', [[300, 3480], [400, 3400], [520, 3330]], 11, { name: 'SENDERO DEL BOSQUE' });
+    nroad('dirt', [[1250, 3560], [1160, 3630], [1080, 3700]], 12, { name: 'DUNAS' });
+    barrio(0, 3712, 1500, 3820, 60, 54);
+    barrio(1262, 3300, 1500, 3712, 60, 52);
+    barrio(0, 3300, 288, 3712, 60, 52);
+    for (let x = 320; x < 1240; x += 30) if (D() < 0.7) deco('stree', x, 3318, { canopy: 2.4, sp: 'pine', r: 4 });
+    [[700, 3480, 0], [820, 3540, 1], [880, 3470, 0]].forEach(([x, y, v]) => deco('boat', x, y, { v, r: 4 }));
+    // Playa de la laguna: quitasoles, toallas, kioscos y un muelle de botes
+    for (let k = 0; k < 26; k++) {
+      const x = 600 + D() * 380, y = 3628 + D() * 50;
+      if (!pointInPoly(x, y, [[560, 3600], [700, 3625], [860, 3622], [970, 3596], [1000, 3660], [940, 3688], [600, 3688], [520, 3660]])) continue;
+      deco('umbrella', x, y, { c: Math.floor(D() * 5), r: 2.2, v: Math.floor(D() * 8) });
+    }
+    for (const kx of [640, 780, 920]) rect('building', kx, 3668, kx + 12, 3680, 3, { h: 3, style: 'zinc', tone: Math.floor(D() * 4), kiosk: true });
+    rect('pier', 756, 3560, 764, 3612, 4);
+    for (let x = 330; x < 1240; x += 22) if (D() < 0.8) deco('lamp', x, 3341);
+    // Pedro Aguirre Cerda: locales y estacionamientos frente a la avenida
+    parking(570, 3348, 700, 3368); shops(570, 3370, 700, 3386, 'n', 5);
+    shops(720, 3350, 800, 3368, 'n', 3); parking(820, 3348, 960, 3368); shops(820, 3370, 960, 3386, 'n', 5);
+    parking(968, 3348, 1080, 3368); shops(968, 3370, 1080, 3386, 'n', 4); shops(1090, 3350, 1236, 3386, 'n', 5);
+    // Frente norte de Pedro Aguirre Cerda: locales mirando a la avenida y villa detrás (solo decorado)
+    for (const [a, b] of [[300, 480], [500, 700], [720, 920], [940, 1110], [1130, 1250]]) shops(a, 3300, b, 3316, 's', Math.round((b - a) / 34));
+    villa(300, 3246, 1250, 3294, 46, { cross: [490, 710, 930, 1120] });
+    for (let x = 580; x < 980; x += 16) deco('stree', x, 3396, { canopy: 2.6, sp: 'platano', r: 4 });
+    // Condominio con techos de colores al noreste de la laguna
+    barrio(990, 3400, 1239, 3494, 62, 46);
+    // Senderos del parque: de los locales a la laguna y del condominio a la playa
+    line('walk', [[640, 3388], [640, 3412]], 3, 4); line('walk', [[890, 3388], [890, 3416]], 3, 4);
+    line('walk', [[1000, 3500], [1040, 3560], [1010, 3610]], 3, 4); line('walk', [[560, 3440], [520, 3520], [540, 3590]], 3, 4);
+    for (let k = 0; k < 14; k++) { const x = 340 + D() * 880, y = 3400 + D() * 260; if (Math.hypot((x - 760) / 236, (y - 3520) / 124) > 1 && !(x > 985 && y < 3500) && !(y > 3590 && x > 510 && x < 1010) && !(x > 1060 && y > 3540)) deco('flowers', x, y, { w: 10, h: 6, seed: 60 + k, round: true }); }
+    // Muelles y club de remo en la orilla norte de la Laguna Grande
+    for (const [px, ln] of [[640, 26], [880, 24]]) { const yb = 3520 - 92 * Math.sqrt(1 - ((px - 760) / 200) ** 2); rect('pier', px - 3, yb - 8, px + 3, yb + ln, 4); deco('boat', px + 7, yb + ln - 4, { v: 1, r: 4 }); deco('boat', px - 7, yb + ln - 10, { v: 0, r: 4 }); }
+    rect('bldg', 700, 3404, 744, 3420, 3, { h: 5, style: 'zinc', tone: 1, name: 'CLUB DE REMO' });
+    rect('bldg', 750, 3404, 790, 3420, 3, { h: 5, style: 'zinc', tone: 3 });
+    // Ciclovía alrededor de la laguna (por el norte; al sur va la playa)
+    line('walk', Array.from({ length: 21 }, (_, i) => { const t = Math.PI * (1.06 + 0.88 * i / 20); return [760 + Math.cos(t) * 222, 3520 + Math.sin(t) * 110]; }), 3, 4, { bike: true });
+    // Humedal Los Batros: espejos de agua, totoras y una pasarela de madera
+    for (const [hx, hy, rx, ry] of [[392, 3622, 46, 22], [470, 3650, 34, 16], [356, 3666, 26, 12], [520, 3612, 22, 11]]) {
+      poly('water', ellipse(hx, hy, rx, ry, 16), 1); poly('lagoon', ellipse(hx, hy, rx, ry, 16), 2);
+      for (let k = 0; k < 26; k++) { const t = D() * Math.PI * 2, j = 0.8 + D() * 0.35; deco('reed', hx + Math.cos(t) * rx * j, hy + Math.sin(t) * ry * j, { v: k }); }
+      for (let k = 0; k < 5; k++) { const t = D() * Math.PI * 2, j = D() * 0.6; deco('lily', hx + Math.cos(t) * rx * j, hy + Math.sin(t) * ry * j, { v: k }); }
+    }
+    label('HUMEDAL LOS BATROS', 430, 3640, 0, 4);
+    rect('boardwalk', 330, 3638, 560, 3642, 5);
+  }
+  // Árboles: los antiguos que quedaron sobre calles nuevas se sacan; el resto se planta con R() al final.
+  const onNew = (x, y, m) => newRoads.some(([ax, ay, bx, by, hw]) => distToSeg(x, y, ax, ay, bx, by).d < hw + m);
+  for (let i = F.length - 1; i >= 0; i--) {
+    const f = F[i];
+    if ((f.type === 'tree' || (f.type === 'deco' && (f.d === 'stree' || f.d === 'car' || f.d === 'flowers'))) && onNew(f.x, f.y, f.type === 'tree' ? (f.canopy || 3) * 0.6 + 1 : 2)) { F.splice(i, 1); continue; }
+    // Árboles del antiguo parque norte que quedaron dentro de los barrios nuevos
+    if (f.type === 'tree' && f.x < 700 && f.y > 370 && f.y < 700 && !(f.x > 345 && f.x < 745 && f.y > 372 && f.y < 588)) F.splice(i, 1);
+  }
+  const blockers = F.filter((f) => (f.kind === 'rect' && (f.type === 'bldg' || f.type === 'building' || f.type === 'plaza')) || (f.kind === 'deco' && (f.d === 'field' || f.d === 'court' || f.d === 'playground' || f.d === 'parking' || f.d === 'grada')))
+    .map((f) => (f.kind === 'deco' ? [f.x - (f.w || 24) / 2, f.y - (f.h || 24) / 2, f.x + (f.w || 24) / 2, f.y + (f.h || 24) / 2] : f.bb));
+  const blocked = (x, y, m) => blockers.some(([a, b, c, d]) => x > a - m && x < c + m && y > b - m && y < d + m);
+  const plant = (x0, y0, x1, y1, n, inside, mix) => {
+    const keys = Object.keys(mix), tot = keys.reduce((a, k) => a + mix[k], 0);
+    for (let k = 0; k < n; k++) {
+      const x = x0 + R() * (x1 - x0), y = y0 + R() * (y1 - y0), c = 2.6 + R() * 2.2;
+      if ((inside && !inside(x, y)) || nearRoad(x, y, 3) || blocked(x, y, c)) continue;
+      let v = D() * tot, sp = keys[0]; for (const kk of keys) { v -= mix[kk]; if (v <= 0) { sp = kk; break; } }
+      circle('tree', x, y, 0.9, 7, { canopy: c, sp });
+    }
+  };
+  plant(345, 400, 745, 585, 90, (x, y) => Math.hypot((x - 520) / 104, (y - 520) / 70) > 1, { platano: 3, rose: 1, jaca: 1, palm: 1 });
+  plant(2110, 160, 2600, 625, 520, (x, y) => Math.hypot((x - 2420) / 100, (y - 260) / 70) > 1 && Math.hypot((x - 2470) / 80, (y - 470) / 58) > 1 && !(x > 2490 && y < 260) && !(x > 2110 && x < 2270 && y > 290 && y < 570), { platano: 3, jaca: 1, pine: 1 });
+  const bosque = [[316, 3346], [560, 3346], [540, 3420], [430, 3460], [316, 3600]];
+  plant(316, 3346, 560, 3600, 420, (x, y) => pointInPoly(x, y, bosque), { pine: 6, euca: 1 });
+  // San Pedro: bosquetes en capas (pinos y eucaliptos apretados) en vez de árboles sueltos parejos.
+  const spOk = (x, y) => !pointInPoly(x, y, bosque) && Math.hypot((x - 760) / 232, (y - 3520) / 120) > 1 && !(y > 3590 && x > 510 && x < 1010) && !(x > 1060 && y > 3540) && !(x > 985 && y > 3395 && y < 3500) && !(y > 3590 && x < 580) && y > 3392;
+  const groves = [[560, 3412, 24], [500, 3480, 26], [430, 3540, 30], [560, 3560, 20], [975, 3436, 22], [1010, 3530, 26], [1040, 3610, 22],
+    [1180, 3512, 24], [1110, 3430, 14], [370, 3500, 22], [610, 3420, 14], [950, 3600, 16]];
+  groves.forEach(([gx, gy, gr], g) => {
+    const mix = g % 2 ? { pine: 4, euca: 2 } : { euca: 3, pine: 1, platano: 1 };
+    plant(gx - gr, gy - gr, gx + gr, gy + gr, Math.round(gr * 3.6), (x, y) => spOk(x, y) && Math.hypot(x - gx, y - gy) < gr, mix);
+  });
+  plant(316, 3346, 1234, 3686, 160, spOk, { palm: 2, platano: 2, jaca: 1 });
 
   F.sort((a, b) => a.layer - b.layer);
   return { features: F, roads };
