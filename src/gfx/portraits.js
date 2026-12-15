@@ -2,16 +2,17 @@
 // Todos comparten la misma construcción (cara, ojos, luz desde arriba a la izquierda, contorno
 // cálido) para que el elenco se vea coherente.
 import { PX } from './pixel.js';
+import { CLASICOS } from './portraits-clasicos.js';
 
 export const POR = 48;
-const OUT = '#26150f'; // contorno cálido (no negro puro)
+export const OUT = '#26150f'; // contorno cálido (no negro puro)
 
-const SKIN_A = { o: '#7a4334', d: '#b9765a', b: '#e2a784', l: '#f5cba8' };
-const SKIN_K = { o: '#80493b', d: '#c98a6c', b: '#eeb898', l: '#fbdcc3' };
-const BLUSH = '#f08c8c';
+export const SKIN_A = { o: '#7a4334', d: '#b9765a', b: '#e2a784', l: '#f5cba8' };
+export const SKIN_K = { o: '#80493b', d: '#c98a6c', b: '#eeb898', l: '#fbdcc3' };
+export const BLUSH = '#f08c8c';
 
 // Ojo grande (5x6) con brillo. iris: [oscuro, claro]
-function eye(px, x, y, iris, lash = false, flip = false) {
+export function eye(px, x, y, iris, lash = false, flip = false) {
   const rows = [
     '.kkk.',
     'kWWik',
@@ -25,7 +26,7 @@ function eye(px, x, y, iris, lash = false, flip = false) {
 }
 
 // Cara humana base: cabeza, orejas, cuello y hombros con polera.
-function humanBase(px, skin, shirt) {
+export function humanBase(px, skin, shirt) {
   // Hombros y polera
   px.ellipse(24, 52, 18, 13, shirt[1]);
   px.ellipse(21, 50, 12, 9, shirt[2]);
@@ -53,12 +54,12 @@ function humanBase(px, skin, shirt) {
   px.set(14, 26, skin.l); px.set(15, 26, skin.l); px.set(14, 27, skin.l);
 }
 
-function blush(px, y = 29) {
+export function blush(px, y = 29) {
   for (const x of [13, 14, 15]) px.set(x, y, BLUSH);
   for (const x of [32, 33, 34]) px.set(x, y, BLUSH);
 }
 
-function smile(px, skin, y = 30, open = true, braces = false) {
+export function smile(px, skin, y = 30, open = true, braces = false) {
   if (open) {
     px.tpl(21, y, [
       'k....k',
@@ -73,14 +74,14 @@ function smile(px, skin, y = 30, open = true, braces = false) {
 }
 
 // Pelo superior: elipse limitada por un borde inferior por columna (flequillo).
-function capHair(px, c, cx, cy, rx, ry, bottom) {
+export function capHair(px, c, cx, cy, rx, ry, bottom) {
   for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
     const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
     if (dx * dx + dy * dy <= 1 && y <= bottom(x)) px.set(x, y, c);
   }
 }
 
-function shadeHair(px, base, dark, x0 = 30) {
+export function shadeHair(px, base, dark, x0 = 30) {
   for (let y = 0; y < POR; y++) for (let x = x0; x < POR; x++) if (px.get(x, y) === base && !px.get(x + 2, y)) px.set(x, y, dark);
 }
 
@@ -360,5 +361,5 @@ function jibia() {
   return px;
 }
 
-const PORTRAITS = { andres, konstanza, poker, caracol, lobo, gabi: gaviota, campanil: robot, jibia };
+const PORTRAITS = { andres, konstanza, poker, caracol, lobo, gabi: gaviota, campanil: robot, jibia, ...CLASICOS };
 export function portrait48(id) { return (PORTRAITS[id] || andres)(); }
