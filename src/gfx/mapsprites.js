@@ -6,10 +6,10 @@ import { rng } from '../util.js';
 export const SP = {
   out: '#14200f',
   // árboles
-  pl0: '#1f4419', pl1: '#2f6424', pl2: '#4a8a30', pl3: '#79b443', // plátano oriental
-  pi0: '#102a1a', pi1: '#1a4027', pi2: '#295a34', pi3: '#3f7a44', // pino
-  eu0: '#24392a', eu1: '#3b5a44', eu2: '#5d8065', eu3: '#8db08a', // eucalipto
-  pa0: '#2a4a14', pa1: '#4f7c1e', pa2: '#7fae2e', pa3: '#b8d860', trunk: '#7a5634', // palmera
+  pl0: '#2a5a20', pl1: '#3e7e2c', pl2: '#5ea43a', pl3: '#94cc52', // plátano oriental
+  pi0: '#16382a', pi1: '#235438', pi2: '#357046', pi3: '#4f9256', // pino
+  eu0: '#2c4a36', eu1: '#466e52', eu2: '#6c9674', eu3: '#a2c69c', // eucalipto
+  pa0: '#32561a', pa1: '#5a8c24', pa2: '#8cc036', pa3: '#c4e66c', trunk: '#7a5634', // palmera
   ja0: '#3e2a66', ja1: '#6a4aa8', ja2: '#9a78d8', ja3: '#c8aaf4', // jacarandá
   ro0: '#3a1c2c', ro1: '#a33c5c', ro2: '#e0688a', ro3: '#ffa8c0', // ciruelo en flor
   // flores

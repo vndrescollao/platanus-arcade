@@ -131,11 +131,14 @@ export class RaceSim {
   endRace() {
     // Los que no terminaron quedan ordenados por progreso, con tiempo estimado.
     const rest = this.karts.filter((k) => !k.finished).sort((a, b) => b.prog - a.prog);
+    let prev = this.finishOrder.length ? this.finishOrder[this.finishOrder.length - 1].finishTime : this.raceTime;
     for (const k of rest) {
       const remaining = this.laps * this.track.length - k.prog;
       const v = Math.max(15, k.P.maxSpeed * 0.75);
       k.finished = true;
-      k.finishTime = this.raceTime + remaining / v;
+      // El estimado respeta el orden por progreso (nunca más rápido que el de adelante).
+      k.finishTime = Math.max(this.raceTime + remaining / v, prev + 0.01);
+      prev = k.finishTime;
       k.estimated = true;
       this.finishOrder.push(k);
     }
