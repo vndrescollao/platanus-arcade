@@ -86,10 +86,11 @@ export class Props {
     this.obstacles = list.filter((o) => OBSTACLES[o.kind]).map((o) => ({
       kind: o.kind, x: o.x, y: o.y, a: ((o.a || 0) * Math.PI) / 180, r: OBSTACLES[o.kind].r, broken: false, t: 0,
     }));
-    const life = c.life || LIFE[c.id] || {};
+    // Datos del circuito, de los propios de Concepción o del mundo (WORLDS[id].life en los mapas nuevos).
+    const life = c.life || LIFE[c.id] || (t.world && t.world.life) || {};
     this.lanes = (life.traffic || []).map((L) => {
       const closed = L.pts.length > 2 && L.pts[0][0] === L.pts[L.pts.length - 1][0] && L.pts[0][1] === L.pts[L.pts.length - 1][1];
-      return { pts: L.pts, cum: polyLen(L.pts), closed, speed: L.speed || 10, bus: !!L.bus };
+      return { pts: L.pts, cum: polyLen(L.pts), closed, speed: L.speed || 10, bus: L.bus === true ? 1 : +L.bus || 0, busVariant: L.busVariant };
     });
     this.cars = [];
     (life.traffic || []).forEach((L, li) => {
@@ -97,11 +98,11 @@ export class Props {
       const len = lane.cum[lane.cum.length - 1];
       const n = Math.max(1, L.n || 1);
       for (let i = 0; i < n; i++) {
-        const big = lane.bus || (i === 0 && n >= 3 && R() < 0.5);
+        const big = lane.bus ? R() < lane.bus : i === 0 && n >= 3 && R() < 0.5;
         this.cars.push({
           kind: big ? 'bus' : 'car', lane, s: (len * (i + R() * 0.4)) / n, v: lane.speed * (0.85 + R() * 0.3),
           vmax: lane.speed * (0.85 + R() * 0.3), variant: Math.floor(R() * 6), x: 0, y: 0, a: 0, vx: 0, vy: 0,
-          len: big ? 9 : 4.2, wid: big ? 2.5 : 1.8, stunT: 0, spin: 0, ox: 0, oy: 0, fade: 1, honkT: 0,
+          len: big ? 11 : 4.2, wid: big ? 2.5 : 1.8, stunT: 0, spin: 0, ox: 0, oy: 0, fade: 1, honkT: 0,
         });
       }
     });

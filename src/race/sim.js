@@ -293,6 +293,7 @@ export class RaceSim {
       }
       if (P.moto) yaw *= 1.08;
       k.h += yaw * dt;
+      if (k.ghostT > 0) k.ghostT -= dt;
       if (k.yawV) { k.h += k.yawV * dt; k.yawV *= Math.exp(-5 * dt); if (Math.abs(k.yawV) < 0.02) k.yawV = 0; }
       if (k.spinT > 0) { k.spinT -= dt; k.h += 11 * dt; vF *= Math.exp(-2.4 * dt); }
 
@@ -464,7 +465,7 @@ export class RaceSim {
         if (a.fallT > 0) continue;
         for (let j = i + 1; j < ks.length; j++) {
           const b = ks[j];
-          if (b.fallT > 0) continue;
+          if (b.fallT > 0 || a.ghostT > 0 || b.ghostT > 0) continue;
           if (Math.abs(a.z - b.z) > 2) continue;
           const R = (a.P.len + b.P.len) / 2 + 0.5;
           if (Math.abs(a.x - b.x) > R || Math.abs(a.y - b.y) > R) continue;
@@ -831,7 +832,9 @@ export class RaceSim {
     if (this.phase !== 'countdown' && !k.finished && k.fallT <= 0) {
       ai.wdT = (ai.wdT || 0) + dt;
       if (ai.wdProg === undefined || k.prog > ai.wdProg + 6) { ai.wdProg = k.prog; ai.wdT = 0; }
-      if (ai.wdT > 3) {
+      // Atascado contra otros: se vuelve "fantasma" un momento para soltarse antes de rescatarlo.
+      if (ai.wdT > 1.6 && !(k.ghostT > 0) && this.karts.some((o) => o !== k && Math.abs(o.x - k.x) < 7 && Math.abs(o.y - k.y) < 7)) k.ghostT = 1.6;
+      if (ai.wdT > 3.4) {
         ai.wdT = 0; ai.reverseT = 0; ai.stuckT = 0; ai.sc = null;
         this.stats.rescues.push([Math.round(k.x), Math.round(k.y), k.char.id, Math.round(this.raceTime)]);
         this.fall(k, true);

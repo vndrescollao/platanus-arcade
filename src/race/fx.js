@@ -4,10 +4,9 @@
 import { PXM } from '../config.js';
 import { game } from '../state.js';
 import { P } from '../gfx/art.js';
-import {
-  obstacleSprite, carSprite, busSprite, walkerSprite, WALKER_VARIANTS,
-  splatPX, starPX, featherPX, plusPX, petalPX,
-} from '../gfx/propsprites.js';
+import { walkerSprite, WALKER_VARIANTS, splatPX, starPX, featherPX, plusPX, petalPX } from '../gfx/propsprites.js';
+// Autos, micro y obstáculos con el arte del mapa (miran hacia -x: se giran media vuelta al dibujar).
+import { obstacleSprite, carSprite, busSprite } from '../gfx/mapsprites.js';
 
 const S = 1 / PXM;
 const TAU = Math.PI * 2;
@@ -34,8 +33,8 @@ export class RaceFx {
       tex(sc, 'obs-' + k, () => obstacleSprite(k, false));
       tex(sc, 'obs-' + k + '-b', () => obstacleSprite(k, true));
     }
-    for (let i = 0; i < 6; i++) tex(sc, 'car-' + i, () => carSprite(i));
-    tex(sc, 'bus', () => busSprite());
+    for (let i = 0; i < 6; i++) tex(sc, 'car-' + i, () => carSprite(i, false));
+    tex(sc, 'bus', () => busSprite(false));
     for (let v = 0; v < WALKER_VARIANTS; v++) {
       for (let f = 0; f < 2; f++) tex(sc, `ped-${v}-${f}`, () => walkerSprite(v, f, false));
       tex(sc, `ped-${v}-d`, () => walkerSprite(v, 0, true));
@@ -345,7 +344,7 @@ export class RaceFx {
     const props = sim.props;
     props.obstacles.forEach((o, i) => this.obsSpr[i].setTexture('obs-' + o.kind + (o.broken ? '-b' : '')).setAlpha(o.broken ? 0.75 : 1));
     props.cars.forEach((c, i) => {
-      this.carSpr[i].setPosition(c.x, c.y).setRotation(c.a).setAlpha(c.fade).setTint(c.stunT > 0 && Math.floor(t * 10) % 2 ? 0xffd0c0 : 0xffffff);
+      this.carSpr[i].setPosition(c.x, c.y).setRotation(c.a + Math.PI).setAlpha(c.fade).setTint(c.stunT > 0 && Math.floor(t * 10) % 2 ? 0xffd0c0 : 0xffffff);
       this.carShadow[i].setPosition(c.x + 0.3, c.y + 0.3).setRotation(c.a).setAlpha(0.3 * c.fade);
       if (c.stunT > 0 && rnd() < 0.3) this.part(c.x, c.y, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2, C.smoke, 0.6, { size: 0.9, z: 1 });
     });
