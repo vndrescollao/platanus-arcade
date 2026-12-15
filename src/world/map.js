@@ -455,6 +455,21 @@ export function buildWorld() {
     for (let k = 0; k < 10; k++) { const t = (k / 10) * Math.PI * 2; deco('flowers', 520 + Math.cos(t) * 112, 520 + Math.sin(t) * 76, { w: 8, h: 5, seed: 20 + k, round: true }); }
   }
 
+  // Locales comerciales en fila (toldo hacia la calle) y estacionamientos con autos.
+  const shops = (x0, y0, x1, y1, front, n) => {
+    const horiz = front === 'n' || front === 's', L = (horiz ? x1 - x0 : y1 - y0) / n;
+    for (let i = 0; i < n; i++) {
+      const a = (horiz ? x0 : y0) + i * L + 0.6, b = a + L - 1.2;
+      if (horiz) rect('bldg', a, y0, b, y1, 3, { h: 5 + Math.floor(D() * 3), style: 'shop', front, tone: Math.floor(D() * 6) });
+      else rect('bldg', x0, a, x1, b, 3, { h: 5 + Math.floor(D() * 3), style: 'shop', front, tone: Math.floor(D() * 6) });
+    }
+  };
+  const parking = (x0, y0, x1, y1, fill = 0.6) => {
+    const w = x1 - x0, h = y1 - y0;
+    deco('parking', (x0 + x1) / 2, (y0 + y1) / 2, { w, h, r: Math.max(w, h) / 2 });
+    if (w >= h) { for (let x = x0 + 2.3; x < x1 - 1; x += 2.6) for (const y of [y0 + 3, y1 - 3]) if (D() < fill) deco('car', x, y, { c: Math.floor(D() * 8), vert: true, r: 3 }); }
+    else { for (let y = y0 + 2.3; y < y1 - 1; y += 2.6) for (const x of [x0 + 3, x1 - 3]) if (D() < fill) deco('car', x, y, { c: Math.floor(D() * 8), vert: false, r: 3 }); }
+  };
   // ---------- 2. Collao: Av. Collao, Estadio Ester Roa, Laguna Lo Galindo y la UdeC ----------
   {
     nroad('road', [[2080, 140], [2640, 140]], 20, { name: 'AV. COLLAO', avenue: true });
@@ -483,6 +498,17 @@ export function buildWorld() {
     deco('court', 2560, 560, { w: 28, h: 16, r: 20 });
     rect('bldg', 2290, 520, 2370, 572, 3, { h: 9, style: 'flat', tone: 2, name: 'GIMNASIO' });
     rect('plaza', 2320, 330, 2520, 352, 2);
+    // Av. Collao: locales, estacionamientos del estadio y graderías de las canchas
+    shops(2118, 160, 2300, 176, 'n', 7);
+    parking(2306, 160, 2470, 194);
+    parking(2290, 206, 2324, 318);
+    shops(2250, 604, 2386, 620, 's', 5);
+    shops(2582, 520, 2600, 632, 'e', 4);
+    deco('grada', 2200, 562, { w: 60, h: 6, r: 32, c: '#e2483a' });
+    deco('grada', 2200, 618, { w: 60, h: 5, r: 32, c: '#2f6ad8' });
+    deco('grada', 2588, 300, { w: 6, h: 26, r: 16, c: '#ffd040' });
+    parking(2114, 196, 2140, 282);
+    for (let y = 300; y < 590; y += 12) deco('stree', 2104, y, { canopy: 2.6, sp: 'platano', r: 4 });
   }
 
   // ---------- 3. San Pedro de la Paz: Laguna Grande, bosque de pinos y dunas ----------
@@ -514,6 +540,29 @@ export function buildWorld() {
     for (const kx of [640, 780, 920]) rect('building', kx, 3668, kx + 12, 3680, 3, { h: 3, style: 'zinc', tone: Math.floor(D() * 4), kiosk: true });
     rect('pier', 756, 3560, 764, 3612, 4);
     for (let x = 330; x < 1240; x += 22) if (D() < 0.8) deco('lamp', x, 3341);
+    // Pedro Aguirre Cerda: locales y estacionamientos frente a la avenida
+    parking(570, 3348, 700, 3368); shops(570, 3370, 700, 3386, 'n', 5);
+    shops(720, 3350, 800, 3368, 'n', 3); parking(820, 3348, 960, 3368); shops(820, 3370, 960, 3386, 'n', 5);
+    // Condominio con techos de colores al noreste de la laguna
+    barrio(990, 3400, 1236, 3494, 62, 46);
+    // Senderos del parque: de los locales a la laguna y del condominio a la playa
+    line('walk', [[640, 3388], [640, 3412]], 3, 4); line('walk', [[890, 3388], [890, 3416]], 3, 4);
+    line('walk', [[1000, 3500], [1040, 3560], [1010, 3610]], 3, 4); line('walk', [[560, 3440], [520, 3520], [540, 3590]], 3, 4);
+    for (let k = 0; k < 14; k++) { const x = 340 + D() * 880, y = 3400 + D() * 260; if (Math.hypot((x - 760) / 236, (y - 3520) / 124) > 1 && !(x > 985 && y < 3500) && !(y > 3590 && x > 510 && x < 1010) && !(x > 1060 && y > 3540)) deco('flowers', x, y, { w: 10, h: 6, seed: 60 + k, round: true }); }
+    // Muelles y club de remo en la orilla norte de la Laguna Grande
+    for (const [px, ln] of [[640, 26], [880, 24]]) { const yb = 3520 - 92 * Math.sqrt(1 - ((px - 760) / 200) ** 2); rect('pier', px - 3, yb - 8, px + 3, yb + ln, 4); deco('boat', px + 7, yb + ln - 4, { v: 1, r: 4 }); deco('boat', px - 7, yb + ln - 10, { v: 0, r: 4 }); }
+    rect('bldg', 700, 3404, 744, 3420, 3, { h: 5, style: 'zinc', tone: 1, name: 'CLUB DE REMO' });
+    rect('bldg', 750, 3404, 790, 3420, 3, { h: 5, style: 'zinc', tone: 3 });
+    // Ciclovía alrededor de la laguna (por el norte; al sur va la playa)
+    line('walk', Array.from({ length: 21 }, (_, i) => { const t = Math.PI * (1.06 + 0.88 * i / 20); return [760 + Math.cos(t) * 222, 3520 + Math.sin(t) * 110]; }), 3, 4, { bike: true });
+    // Humedal Los Batros: espejos de agua, totoras y una pasarela de madera
+    for (const [hx, hy, rx, ry] of [[392, 3622, 46, 22], [470, 3650, 34, 16], [356, 3666, 26, 12], [520, 3612, 22, 11]]) {
+      poly('water', ellipse(hx, hy, rx, ry, 16), 1); poly('lagoon', ellipse(hx, hy, rx, ry, 16), 2);
+      for (let k = 0; k < 26; k++) { const t = D() * Math.PI * 2, j = 0.8 + D() * 0.35; deco('reed', hx + Math.cos(t) * rx * j, hy + Math.sin(t) * ry * j, { v: k }); }
+      for (let k = 0; k < 5; k++) { const t = D() * Math.PI * 2, j = D() * 0.6; deco('lily', hx + Math.cos(t) * rx * j, hy + Math.sin(t) * ry * j, { v: k }); }
+    }
+    label('HUMEDAL LOS BATROS', 430, 3640, 0, 4);
+    rect('boardwalk', 330, 3638, 560, 3642, 5);
   }
   // Árboles: los antiguos que quedaron sobre calles nuevas se sacan; el resto se planta con R() al final.
   const onNew = (x, y, m) => newRoads.some(([ax, ay, bx, by, hw]) => distToSeg(x, y, ax, ay, bx, by).d < hw + m);
@@ -523,7 +572,7 @@ export function buildWorld() {
     // Árboles del antiguo parque norte que quedaron dentro de los barrios nuevos
     if (f.type === 'tree' && f.x < 700 && f.y > 370 && f.y < 700 && !(f.x > 345 && f.x < 745 && f.y > 372 && f.y < 588)) F.splice(i, 1);
   }
-  const blockers = F.filter((f) => (f.kind === 'rect' && (f.type === 'bldg' || f.type === 'building' || f.type === 'plaza')) || (f.kind === 'deco' && (f.d === 'field' || f.d === 'court' || f.d === 'playground')))
+  const blockers = F.filter((f) => (f.kind === 'rect' && (f.type === 'bldg' || f.type === 'building' || f.type === 'plaza')) || (f.kind === 'deco' && (f.d === 'field' || f.d === 'court' || f.d === 'playground' || f.d === 'parking' || f.d === 'grada')))
     .map((f) => (f.kind === 'deco' ? [f.x - (f.w || 24) / 2, f.y - (f.h || 24) / 2, f.x + (f.w || 24) / 2, f.y + (f.h || 24) / 2] : f.bb));
   const blocked = (x, y, m) => blockers.some(([a, b, c, d]) => x > a - m && x < c + m && y > b - m && y < d + m);
   const plant = (x0, y0, x1, y1, n, inside, mix) => {
@@ -539,7 +588,15 @@ export function buildWorld() {
   plant(2110, 160, 2600, 625, 520, (x, y) => Math.hypot((x - 2420) / 100, (y - 260) / 70) > 1 && Math.hypot((x - 2470) / 80, (y - 470) / 58) > 1 && !(x > 2490 && y < 260) && !(x > 2110 && x < 2270 && y > 290 && y < 570), { platano: 3, jaca: 1, pine: 1 });
   const bosque = [[316, 3346], [560, 3346], [540, 3420], [430, 3460], [316, 3600]];
   plant(316, 3346, 560, 3600, 420, (x, y) => pointInPoly(x, y, bosque), { pine: 6, euca: 1 });
-  plant(316, 3346, 1234, 3686, 900, (x, y) => !pointInPoly(x, y, bosque) && Math.hypot((x - 760) / 215, (y - 3520) / 106) > 1 && !(y > 3590 && x > 510 && x < 1010) && !(x > 1060 && y > 3540), { pine: 3, platano: 1, palm: 1 });
+  // San Pedro: bosquetes en capas (pinos y eucaliptos apretados) en vez de árboles sueltos parejos.
+  const spOk = (x, y) => !pointInPoly(x, y, bosque) && Math.hypot((x - 760) / 232, (y - 3520) / 120) > 1 && !(y > 3590 && x > 510 && x < 1010) && !(x > 1060 && y > 3540) && !(x > 985 && y > 3395 && y < 3500) && !(y > 3590 && x < 580) && y > 3392;
+  const groves = [[560, 3412, 24], [500, 3480, 26], [430, 3540, 30], [560, 3560, 20], [975, 3436, 22], [1010, 3530, 26], [1040, 3610, 22],
+    [1180, 3512, 24], [1110, 3430, 14], [370, 3500, 22], [610, 3420, 14], [950, 3600, 16]];
+  groves.forEach(([gx, gy, gr], g) => {
+    const mix = g % 2 ? { pine: 4, euca: 2 } : { euca: 3, pine: 1, platano: 1 };
+    plant(gx - gr, gy - gr, gx + gr, gy + gr, Math.round(gr * 3.6), (x, y) => spOk(x, y) && Math.hypot(x - gx, y - gy) < gr, mix);
+  });
+  plant(316, 3346, 1234, 3686, 160, spOk, { palm: 2, platano: 2, jaca: 1 });
 
   F.sort((a, b) => a.layer - b.layer);
   return { features: F, roads };
