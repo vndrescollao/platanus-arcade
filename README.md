@@ -89,7 +89,7 @@ En carrera, Círculo usa el comodín; en los menús, vuelve atrás. Por defecto,
 
 Todo el audio es original y se sintetiza en vivo con Web Audio (no hay archivos de sonido), así que pesa casi nada y suena igual en el navegador y en la app de escritorio.
 
-- **Música**: PLAZA (menú, city pop), DIAGONAL (synthwave), PUENTES (eurobeat), CERRO (chiptune rock), COSTANERA (house arcade) y PODIO (resultados). Cada circuito tiene su tema, que parte con la largada; en la vuelta final la canción acelera y salta al coro.
+- **Música**: 16 temas originales. Menú PLAZA y resultados PODIO; cada circuito tiene su tema: Concepción con DIAGONAL, PUENTES, CERRO, COSTANERA, COLLAO y LAGUNA (synthwave, eurobeat, chiptune, house, drum and bass, synth pop); Valparaíso con PUERTO (vals marinero con acordeón), ASCENSOR (swing) y FERIA (cumbia); la Isla con OLAS (calypso), MERCADO (soca) y LIANAS (marimba y tambores); y NEÓN (Tokio) y NIEVE listos para los próximos mundos. El tema parte con la largada; en la vuelta final acelera y salta al coro.
 - **Efectos**: motor distinto por vehículo y motor (con cambios de marcha, V8, turbo y eléctrico), derrape, ripio, choques, saltos y un sonido propio para usar y recibir cada uno de los 12 comodines.
 - **Ajustes**: en el título, **SONIDO** abre volumen general, música y efectos (0 a 10, se guardan), y un selector para escuchar cada tema.
 - Código: `src/audio/` (`core.js` mezcla y ajustes, `synth.js` sintetizadores, `sfx.js` efectos, `engine.js` motores, `songs.js` partituras, `music.js` secuenciador).

@@ -9,10 +9,12 @@ import { SONGS, songForCircuit, RACE_SONGS } from './audio/songs.js';
 
 export { audioCtx, unlockAudio, setMuted, isMuted, settings, setVolume } from './audio/core.js';
 export { SONGS, songForCircuit, RACE_SONGS };
+// Orden para el selector de temas de la pantalla SONIDO.
+export const JUKEBOX = ['plaza', ...RACE_SONGS, 'podio'];
 
 // Límite de voces simultáneas por efecto (evita saturar con 8 corredores chocando a la vez).
 const lastPlay = {};
-const MIN_GAP = { bump: 0.06, kartBump: 0.06, box: 0.04, roulette: 0.03, nav: 0.025, tick: 0.03, hit: 0.05, splash: 0.1 };
+const MIN_GAP = { draft: 0.3, gullAlert: 0.8, bump: 0.06, kartBump: 0.06, box: 0.04, roulette: 0.03, nav: 0.025, tick: 0.03, hit: 0.05, splash: 0.1 };
 const UI = new Set(['nav', 'ok', 'back', 'pause', 'tick']);
 
 function play(name, pan = 0, ...args) {
