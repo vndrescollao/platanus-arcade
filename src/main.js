@@ -12,6 +12,7 @@ import { SelectScene } from './scenes/select.js';
 import { RaceScene } from './scenes/race.js';
 import { HudScene } from './scenes/hud.js';
 import { ResultsScene } from './scenes/results.js';
+import { prewarmStep } from './world/render.js';
 
 async function start() {
   await loadGame();
@@ -34,6 +35,8 @@ async function start() {
     scene: [BootScene, TitleScene, GarageScene, SelectScene, RaceScene, HudScene, ResultsScene],
   });
   g.events.on('prestep', pollAll);
+  // Sprites del mapa: se preparan de a poco mientras se navegan los menús.
+  g.events.on('poststep', () => prewarmStep(3));
   window.__turbo = { game: g, state: game, input };
 }
 

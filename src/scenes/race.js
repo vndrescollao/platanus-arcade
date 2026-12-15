@@ -7,7 +7,7 @@ import { CHARACTERS } from '../data/characters.js';
 import { defaultBuild } from '../data/vehicles.js';
 import { circuitById } from '../data/circuits.js';
 import { Track } from '../world/track.js';
-import { ChunkRenderer } from '../world/render.js';
+import { ChunkRenderer, prewarmStep } from '../world/render.js';
 import { RaceSim, NO_INPUT } from '../race/sim.js';
 import { vehicleTex } from './boot.js';
 import { sfx, Engine, playMusic, stopMusic, unlockAudio } from '../audio.js';
@@ -97,10 +97,10 @@ export class RaceScene extends Phaser.Scene {
     this.engines = this.humans.map((k, i) => new Engine(nH === 1 ? 0 : i === 0 ? -0.6 : 0.6));
     this.pans = nH === 1 ? [0] : [-0.6, 0.6];
 
-    // Pre-hornea el mapa alrededor de la salida para que la cuenta regresiva no tenga tirones.
-    const p0 = this.humans[0];
-    this.chunks.update(this.views.map((v) => ({ x: v.k.x, y: v.k.y, r: 120 })), 40);
-    void p0;
+    // Carga: el mapa alrededor de la salida se hornea en pasos de ~12 ms por cuadro (sin congelar la
+    // pantalla); la carrera y la cuenta regresiva parten cuando está listo, con un fundido.
+    this.loading = true;
+    for (const v of this.views) v.cam.setAlpha(0);
 
     this.scene.launch('hud', { race: this });
     this.scene.bringToTop('hud');
@@ -130,6 +130,15 @@ export class RaceScene extends Phaser.Scene {
 
   update(time, deltaMs) {
     const t0 = performance.now();
+    if (this.loading) {
+      if (!prewarmStep(10)) return;
+      this.render(0); // render() hornea el mapa (8 ms por cuadro mientras falte algo visible)
+      if (!this.chunks.urgent && !this.chunks.job) {
+        this.loading = false;
+        for (const v of this.views) { v.cam.setAlpha(1); v.cam.fadeIn(250, 0, 0, 0); }
+      }
+      return;
+    }
     const dt = Math.min(deltaMs / 1000, 0.1);
     if (!this.paused) {
       const speed = game.test && game.test.speed ? game.test.speed : 1;

@@ -9,6 +9,7 @@ import { S } from './surface.js';
 import { drawShape } from './track.js';
 import { makeQuantizer, ctxText } from '../gfx/pixel.js';
 import { rng, distToSeg } from '../util.js';
+import { RIVER } from './map.js';
 import { SP, treeSprite, carSprite, lampSprite, reedSprite, lilySprite, boatSprite, flowerbed } from '../gfx/mapsprites.js';
 
 export const MC = {
@@ -148,11 +149,8 @@ export function drawFeatureVis(ctx, f) {
     }
     case 'water': case 'lagoon':
       if (f.kind === 'rect') {
+        // El río va plano aquí; la profundidad (bajíos, canal) se pinta con trama en texturize().
         drawShape(ctx, f, MC.waterD);
-        // Bajíos claros junto a las riberas y una corriente más honda al centro.
-        ctx.fillStyle = MC.water; ctx.fillRect(f.x0, f.y0, f.x1 - f.x0, 70); ctx.fillRect(f.x0, f.y1 - 60, f.x1 - f.x0, 60);
-        ctx.fillRect(f.x0, f.y0 + 150, f.x1 - f.x0, 40); ctx.fillRect(f.x0, f.y0 + 330, f.x1 - f.x0, 60);
-        ctx.fillStyle = MC.water1; ctx.fillRect(f.x0, f.y0, f.x1 - f.x0, 14); ctx.fillRect(f.x0, f.y1 - 12, f.x1 - f.x0, 12);
       } else {
         drawShape(ctx, f, MC.water1);
         const [x0, y0, x1, y1] = f.bb, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -623,20 +621,27 @@ export function drawSpecial(ctx, sp) {
 
 // Genera de antemano (una vez por sesión) los sprites y el dosel del bosque, para que no aparezcan
 // como un costo inesperado a mitad de carrera.
-let warmed = false;
-function prewarmSprites(ctx) {
-  if (warmed) return;
-  warmed = true;
-  canopyPattern(ctx);
+// Se reparte en pasos cortos (prewarmStep) mientras se navegan los menús.
+function* prewarmGen(ctx) {
+  canopyPattern(ctx); yield;
   for (const kind of ['platano', 'pine', 'euca', 'palm', 'jaca', 'rose', 'bush']) {
-    for (let R = 9; R <= 33; R++) for (let v = 0; v < 4; v++) treeSprite(kind, R / PXM, PXM, v);
+    for (let R = 9; R <= 33; R++) { for (let v = 0; v < 4; v++) treeSprite(kind, R / PXM, PXM, v); yield; }
   }
   for (let c = 0; c < 8; c++) { carSprite(c, true); carSprite(c, false); }
   for (let v = 0; v < 5; v++) { reedSprite(v); lilySprite(v % 4); }
   lampSprite(); boatSprite(true); boatSprite(false);
 }
+let warm = null, warmDone = false;
+export function prewarmStep(budgetMs = 3) {
+  if (warmDone) return true;
+  if (!warm) { const cv = document.createElement('canvas'); cv.width = cv.height = CHUNK * PXM; warm = prewarmGen(cv.getContext('2d', { willReadFrequently: true })); }
+  const t0 = performance.now();
+  while (performance.now() - t0 < budgetMs) if (warm.next().done) { warmDone = true; warm = null; return true; }
+  return false;
+}
 
 // Gestor de trozos para Phaser.
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const LOW = new Set(['walk', 'lagoon', 'sandbar', 'lawn', 'ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'dirt']);
 
 export class ChunkRenderer {
@@ -656,7 +661,6 @@ export class ChunkRenderer {
     this.shadowCv = document.createElement('canvas');
     this.shadowCv.width = this.shadowCv.height = this.size;
     this.shadowCtx = this.shadowCv.getContext('2d', { willReadFrequently: true });
-    prewarmSprites(this.shadowCtx);
     for (const f of world.features) {
       // margen para copas de árboles y sombras que sobresalen de la caja de colisión
       const pad = f.canopy ? f.canopy * 1.6 + 1 : f.type === 'building' || f.type === 'bldg' ? 11 : f.type === 'tower' ? 16 : 0;
@@ -900,14 +904,29 @@ export class ChunkRenderer {
     const waters = new Set([key(hex(MC.water)), key(hex(MC.water1)), key(hex(MC.waterD))]);
     const wave = hex(MC.wave), water1 = hex(MC.water1);
     const ox = cx * n, oy = cy * n;
-    const kw = key(water1);
+    const kw = key(water1), waterM = hex(MC.water), waterDk = hex(MC.waterD);
+    const riv = (oy + yb) / PXM > RIVER.y0 && (oy + ya) / PXM < RIVER.y1;
+    const rw = riv ? new Float32Array(CHUNK * CHUNK).fill(NaN) : null;
     let lastK = -1, lastList = null, lastWater = false;
     for (let y = ya; y < yb; y++) {
+      const Y = (oy + y) / PXM, inRiv = riv && Y > RIVER.y0 && Y < RIVER.y1;
+      const e = inRiv ? Math.min(Y - RIVER.y0, RIVER.y1 - Y) : 0, rowM = ((y / PXM) | 0) * CHUNK, brow = ((oy + y) & 3) * 4;
       for (let x = 0; x < n; x++) {
         const i = (y * n + x) * 4;
-        const k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
+        let k = (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
         if (k !== lastK) { lastK = k; lastWater = waters.has(k); lastList = lastWater ? null : T.get(k); }
         if (lastWater) {
+          if (inRiv && k !== kw) {
+            // Profundidad del Biobío: bajío junto a las riberas y vetas de corriente suaves,
+            // con transición en trama ordenada (sin bloques de tono).
+            const mi = rowM + ((x / PXM) | 0);
+            if (Number.isNaN(rw[mi])) { const Xm = Math.floor((ox + x) / PXM) + 0.5, Ym = Math.floor(Y) + 0.5, em = Math.min(Ym - RIVER.y0, RIVER.y1 - Ym); rw[mi] = 16 * Math.sin(Xm * 0.009 + Ym * 0.004) + 9 * Math.sin(Xm * 0.027 - Ym * 0.011 + 1.7) - 22 * Math.exp(-(((em - 170) / 30) ** 2)) - 20 * Math.exp(-(((em - 300) / 24) ** 2)); }
+            const v = Math.min(e, 58) + rw[mi];
+            const b = BAYER[brow + ((ox + x) & 3)];
+            const c = v + (b - 7.5) * 1.1 < 3 ? water1 : v + (b - 7.5) * 1.6 < 44 ? waterM : waterDk;
+            d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+            k = c === water1 ? kw : -2;
+          }
           const wy = (oy + y) % 16;
           if (wy > 1) continue;
           const wx = (ox + x + Math.floor((oy + y) / 16) * 11) % 34;
@@ -938,7 +957,8 @@ export class ChunkRenderer {
           if (!t.inCorr[gi]) mode = 1;
           else {
             const s = t.grid[gi];
-            if (s !== S.OUT && s !== S.SOLID && s !== S.WATER) {
+            if (s === S.WATER) mode = 1; // el agua se ve igual dentro y fuera del circuito
+            else if (s !== S.OUT && s !== S.SOLID && s !== S.WATER) {
               const nb = (xx, yy) => (xx < 0 || yy < 0 || xx >= t.rw || yy >= t.rh) ? true : t.grid[yy * t.rw + xx] === S.OUT;
               if (nb(gx + 1, gy) || nb(gx - 1, gy) || nb(gx, gy + 1) || nb(gx, gy - 1)) mode = 2;
             }
@@ -1009,7 +1029,7 @@ export class ChunkRenderer {
     this.pending = need.length;
     // Si el trozo en curso ya no hace falta, se descarta.
     if (this.job && !seen.has(this.job.k)) { this.pool.push(this.job.slot); this.job = null; this.baking = null; }
-    if (urgent) this.urgentFrames = (this.urgentFrames || 0) + 1;
+    this.urgent = urgent;
     const limit = urgent ? Math.max(budgetMs, 8) : budgetMs;
     const t0 = performance.now();
     let i = 0;
