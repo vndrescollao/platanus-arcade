@@ -22,6 +22,6 @@ SURF[S.OUT] = { speed: 0, grip: 1, solid: true };
 export const TYPE_SURF = {
   ground: S.GRASS, grass: S.GRASS, park: S.GRASS, campus: S.GRASS, forest: S.FOREST, water: S.WATER,
   sand: S.SAND, pave: S.PAVE, plaza: S.PAVE, sidewalk: S.PAVE, road: S.ROAD, bridge: S.ROAD, dirt: S.DIRT,
-  building: S.SOLID, tree: S.SOLID, rail: S.SOLID, tower: S.SOLID, fountain: S.SOLID, raildeck: S.PAVE,
+  building: S.SOLID, tree: S.SOLID, rail: S.SOLID, tower: S.SOLID, fountain: S.SOLID, raildeck: S.PAVE, boardwalk: S.PAVE,
   boost: S.BOOST, ramp: S.RAMP, megaramp: S.MEGARAMP, cone: S.SOLID,
 };
