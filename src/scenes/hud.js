@@ -4,7 +4,7 @@ import { W, H, PAL } from '../config.js';
 import { game } from '../state.js';
 import { inputs } from '../input.js';
 import { ITEMS, ITEM_IDS } from '../data/items.js';
-import { drawOverview } from '../world/render.js';
+import { worldFor, overviewOf } from '../world/worlds.js';
 import { txt, setTxt, panel } from '../ui.js';
 import { sfx } from '../audio.js';
 import { fmtTime, cssToNum, clamp } from '../util.js';
@@ -54,7 +54,7 @@ export class HudScene extends Phaser.Scene {
     this.mini = { sc, x0: t.rx, y0: t.ry, w: Math.ceil(t.rw * sc), h: Math.ceil(t.rh * sc) };
     const key = 'mini-' + race.circuit.id;
     if (!this.textures.exists(key)) {
-      const cv = drawOverview(this.registry.get('world'), sc, t.rx, t.ry, t.rw, t.rh);
+      const cv = overviewOf(worldFor(race.circuit), sc, t.rx, t.ry, t.rw, t.rh);
       const ctx = cv.getContext('2d');
       ctx.setTransform(sc, 0, 0, sc, -t.rx * sc, -t.ry * sc);
       const line = (pts, color, closed) => {

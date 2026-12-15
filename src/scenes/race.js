@@ -7,7 +7,9 @@ import { CHARACTERS } from '../data/characters.js';
 import { defaultBuild } from '../data/vehicles.js';
 import { circuitById } from '../data/circuits.js';
 import { Track } from '../world/track.js';
-import { ChunkRenderer, prewarmStep } from '../world/render.js';
+import { prewarmStep } from '../world/render.js';
+import { worldFor, makeRenderer } from '../world/worlds.js';
+import { Ambient } from '../world/life.js';
 import { RaceSim, NO_INPUT } from '../race/sim.js';
 import { vehicleTex } from './boot.js';
 import { sfx, Engine, playMusic, stopMusic, unlockAudio } from '../audio.js';
@@ -18,7 +20,7 @@ const PCOL = { spark1: 0x5ef0ff, spark2: 0xff6ec7, flame: 0xffb84a, flame2: 0xff
 
 export function getTrack(scene, id) {
   const tracks = scene.registry.get('tracks');
-  if (!tracks[id]) tracks[id] = new Track(circuitById(id), scene.registry.get('world'));
+  if (!tracks[id]) tracks[id] = new Track(circuitById(id), worldFor(circuitById(id)));
   return tracks[id];
 }
 
@@ -27,9 +29,10 @@ export class RaceScene extends Phaser.Scene {
 
   create() {
     unlockAudio();
-    const world = this.registry.get('world');
     const circuitId = game.cup ? game.cup.order[game.cup.index] : game.circuit;
     this.circuit = circuitById(circuitId);
+    const world = worldFor(this.circuit);
+    this.world = world;
     this.track = getTrack(this, circuitId);
     const nH = game.players;
 
@@ -47,7 +50,8 @@ export class RaceScene extends Phaser.Scene {
     this.sim = new RaceSim({ track: this.track, racers, laps: game.laps, difficulty: DIFFICULTIES[game.difficulty], wear: game.wear, seed });
     this.humans = this.sim.karts.filter((k) => k.human).sort((a, b) => a.pIdx - b.pIdx);
 
-    this.chunks = new ChunkRenderer(this, world, this.track, 0);
+    this.chunks = makeRenderer(this, world, this.track, 0);
+    this.ambient = world.ambient ? new Ambient(this, world) : null;
     this.acc = 0;
     this.paused = false;
     this.ending = false;
@@ -113,6 +117,7 @@ export class RaceScene extends Phaser.Scene {
   cleanup() {
     for (const e of this.engines) e.stop();
     this.chunks.destroy();
+    if (this.ambient) this.ambient.destroy();
     stopMusic();
     if (window.__turbo.race === this) window.__turbo.race = null;
   }
@@ -312,6 +317,7 @@ export class RaceScene extends Phaser.Scene {
       cam.centerOn(v.cx, v.cy);
     }
     this.chunks.stream(this.views.map((v) => ({ x: v.cx, y: v.cy, r: Math.hypot(v.cam.width, v.cam.height) / 2 / v.zoom + 8 })), 3);
+    if (this.ambient) this.ambient.update(this.time.now, dt, this.views);
 
     // Corredores
     sim.karts.forEach((k, i) => {
