@@ -9,6 +9,8 @@ import { SONGS, songForCircuit, RACE_SONGS } from './audio/songs.js';
 
 export { audioCtx, unlockAudio, setMuted, isMuted, settings, setVolume } from './audio/core.js';
 export { SONGS, songForCircuit, RACE_SONGS };
+// Orden para el selector de temas de la pantalla SONIDO.
+export const JUKEBOX = ['plaza', ...RACE_SONGS, 'podio'];
 
 // Límite de voces simultáneas por efecto (evita saturar con 8 corredores chocando a la vez).
 const lastPlay = {};

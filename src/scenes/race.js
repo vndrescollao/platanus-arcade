@@ -112,7 +112,7 @@ export class RaceScene extends Phaser.Scene {
     this.scene.launch('hud', { race: this });
     this.scene.bringToTop('hud');
     stopMusic(0.8); // la canción del circuito parte con la largada
-    this.song = songForCircuit(this.circuit.id, CIRCUITS.findIndex((c) => c.id === this.circuit.id));
+    this.song = songForCircuit(this.circuit.id, CIRCUITS.findIndex((c) => c.id === this.circuit.id), this.circuit.world);
     this.events.once('shutdown', () => this.cleanup());
     window.__turbo.race = this;
   }
