@@ -184,7 +184,6 @@ export function muralSprite(seed) {
     });
   });
 }
-<<<<<<< HEAD
 
 // Puesto de feria: toldo de color con frutas y verduras a la vista (Mercado Cardonal).
 export function stallSprite(c) {
@@ -199,5 +198,3 @@ export function stallSprite(c) {
     });
   });
 }
-=======
->>>>>>> 6828bb8c7f4b60fa90cbb58b3d4169acc4437a15

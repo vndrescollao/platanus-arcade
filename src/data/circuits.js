@@ -132,7 +132,6 @@ export const CIRCUITS = [
     ramps: [{ x: 446, y: 846, a: 238, w: 9, l: 4, lift: 1 }],
     items: [[700, 510], [890, 600], [850, 760], [540, 880], [320, 840], [320, 680], [300, 520]],
   },
-<<<<<<< HEAD
   {
     id: 'almendral',
     world: 'valpo',
@@ -149,8 +148,6 @@ export const CIRCUITS = [
     ramps: [{ x: 1960, y: 470, a: 90, w: 14, l: 5 }],
     items: [[1320, 420], [1720, 420], [1960, 560], [1700, 620], [1300, 620], [1220, 520]],
   },
-=======
->>>>>>> 6828bb8c7f4b60fa90cbb58b3d4169acc4437a15
 ];
 
 export const circuitById = (id) => CIRCUITS.find((c) => c.id === id) || CIRCUITS[0];
