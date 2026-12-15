@@ -78,7 +78,7 @@ En carrera, Círculo usa el comodín; en los menús, vuelve atrás. Por defecto,
 ## Cómo se juega
 
 - **Garaje:** cada jugador elige personaje y vehículo (Kart, TataMóvil, Sedán, Hatchback, Micro, Moto, Pickup) y lo arma con motor, ruedas, alerón, parapente, color y diseño. Las barras muestran velocidad, aceleración, manejo, peso, todoterreno y resistencia.
-- **Circuitos:** en Concepción, Centro, Biobío y Cerro Caracol; en Valparaíso, Puerto (Muelle Prat, Plaza Sotomayor y el terminal de contenedores) y Cerros (Cerro Concepción, Paseo Gervasoni y Cerro Alegre) y Almendral (Avenida Argentina, el Congreso y la feria del Cardonal). Cada uno tiene atajos. Modo carrera o copa, dificultad baja/media/alta, desgaste sí/no y número de vueltas.
+- **Circuitos:** en Concepción, Centro, Biobío y Cerro Caracol; en Valparaíso, Puerto (Muelle Prat, Plaza Sotomayor y el terminal de contenedores) y Cerros (Cerro Concepción, Paseo Gervasoni y Cerro Alegre) y Almendral (Avenida Argentina, el Congreso y la feria del Cardonal); en la Isla (ficticia, tropical), Playa (malecón, bahía de los botes y avenida de las palmas), Pueblo (mercado, plaza e iglesia) y Selva (camino del volcán, cascada y puente colgante). Cada uno tiene atajos. Modo carrera o copa, dificultad baja/media/alta, desgaste sí/no y número de vueltas.
 - **Copa:** se arma sola con los circuitos que existan (con 3 o 4 hay una sola copa; con más, copas de 3 y una COPA TOTAL). Puntos por puesto 15-12-10-8-6-4-2-1. Tras cada carrera hay una tabla con los puntos de cada circuito, el total y quién subió o bajó; al final, podio. Empates: más victorias, luego mejor puesto en la última carrera.
 - **Desgaste:** con desgaste activado, los choques bajan la vida del vehículo y su velocidad máxima. El comodín REPARAR la recupera.
 - **Salida turbo:** acelera justo cuando aparece ¡YA!. Si aceleras demasiado pronto, el motor se ahoga.
@@ -109,7 +109,7 @@ La prueba usa Playwright con Chromium. Recorre los menús con teclado y con un m
 - `src/main.js`: configuración de Phaser y escenas.
 - `src/scenes/`: carga, título, garaje, selección de circuito, carrera, HUD (con minimapa y pausa) y resultados.
 - `src/race/sim.js`: simulación de la carrera con paso fijo y semilla (física, IA, comodines y vueltas). No depende de Phaser, como base para el modo online.
-- `src/world/`: registro de mundos (`worlds.js`, cada circuito dice en qué mundo corre), mapa de Concepción (`map.js`) y de Valparaíso (`valpo.js` y su arte en `valpoart.js`), pistas y superficies (`track.js`), dibujo del mapa por trozos (`render.js`, y `worldrender.js` para los mundos nuevos) y vida decorativa animada (`life.js`: gaviotas, botes, tren, ascensor, destellos del agua).
+- `src/world/`: registro de mundos (`worlds.js`, cada circuito dice en qué mundo corre), mapa de Concepción (`map.js`), de Valparaíso (`valpo.js` y su arte en `valpoart.js`) y de la Isla (`isla.js` y `islaart.js`), pistas y superficies (`track.js`), dibujo del mapa por trozos (`render.js`, y `worldrender.js` para los mundos nuevos) y vida decorativa animada (`life.js`: gaviotas, botes, tren, ascensor, tortugas, cascada, destellos del agua).
 - `src/gfx/lifesprites.js`: autos, micros y peatones (los mueve la simulación con los datos `life` de cada mundo).
 - `src/gfx/`: herramientas de pixel art, fuente propia, retratos, vehículos e íconos.
 - `src/data/`: personajes, vehículos y piezas, comodines y circuitos.

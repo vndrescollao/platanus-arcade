@@ -2,6 +2,7 @@
 // route: puntos del trazado principal (circuito cerrado, el primer punto es la meta).
 // shortcuts: rutas alternativas; se recorren igual que la principal y se reincorporan a ella.
 import { ROTONDA } from '../world/map.js';
+import { IS } from '../world/isla.js';
 import { VP } from '../world/valpo.js';
 
 function ring(cx, cy, r, a0, a1, step) {
@@ -214,6 +215,54 @@ export const CIRCUITS = [
     boosts: [[1400, 420, 0], [1800, 420, 0], [1960, 520, 90], [1600, 620, 180]],
     ramps: [{ x: 1960, y: 470, a: 90, w: 14, l: 5 }],
     items: [[1320, 420], [1720, 420], [1960, 560], [1700, 620], [1300, 620], [1220, 520]],
+  },
+  {
+    id: 'playa',
+    world: 'isla',
+    name: 'PLAYA',
+    place: 'Isla · Malecón · Bahía de los botes · Avenida de las Palmas',
+    color: '#4fdce6',
+    laps: 3,
+    width: 16,
+    route: IS.playa,
+    shortcuts: [
+      { name: 'MUELLE', pts: IS.muelle, width: 9, risky: true },
+    ],
+    boosts: [[700, 600, 180], [1200, 600, 180]],
+    ramps: [],
+    items: [[598, 337], [998, 215], [1491, 481], [1300, 600], [800, 600], [395, 575]],
+  },
+  {
+    id: 'pueblo',
+    world: 'isla',
+    name: 'PUEBLO',
+    place: 'Isla · Mercado · Plaza · Malecón',
+    color: '#ff9a3c',
+    laps: 3,
+    width: 14,
+    route: IS.pueblo,
+    shortcuts: [
+      { name: 'MERCADO', pts: IS.mercado, width: 9, risky: true },
+    ],
+    boosts: [[780, 530, -90], [1020, 600, 180]],
+    ramps: [],
+    items: [[780, 500], [900, 300], [1018, 214], [1140, 440], [1260, 540], [960, 600]],
+  },
+  {
+    id: 'selva',
+    world: 'isla',
+    name: 'SELVA',
+    place: 'Isla · Camino del Volcán · Cascada · Puente colgante',
+    color: '#7cc456',
+    laps: 3,
+    width: 15,
+    route: IS.selva,
+    shortcuts: [
+      { name: 'PUENTE', pts: IS.puente, width: 8, risky: true },
+    ],
+    boosts: [[781, 822, -13], [1440, 880, 33], [1170, 1275, 173]],
+    ramps: [{ x: 904, y: 1222, a: 207, w: 14, l: 5 }],
+    items: [[700, 840], [1140, 790], [1540, 1060], [1410, 1210], [958, 1249], [828, 1104]],
   },
 ];
 
