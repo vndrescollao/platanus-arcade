@@ -2,6 +2,7 @@
 // route: puntos del trazado principal (circuito cerrado, el primer punto es la meta).
 // shortcuts: rutas alternativas; se recorren igual que la principal y se reincorporan a ella.
 import { ROTONDA } from '../world/map.js';
+import { VP } from '../world/valpo.js';
 
 function ring(cx, cy, r, a0, a1, step) {
   const pts = [];
@@ -97,6 +98,39 @@ export const CIRCUITS = [
       { kind: 'barrels', x: 2296, y: 1176, a: 0 }, { kind: 'barrels', x: 2342, y: 1334, a: 0 }, { kind: 'barrels', x: 1764, y: 1070, a: 0 },
       { kind: 'crate', x: 2208, y: 1424, a: 30 }, { kind: 'crate', x: 2310, y: 1548, a: 0 },
     ],
+  },
+  {
+    id: 'puerto',
+    world: 'valpo',
+    name: 'PUERTO',
+    place: 'Valparaíso · Muelle Prat · Plaza Sotomayor · Terminal',
+    color: '#5ef0ff',
+    laps: 3,
+    width: 16,
+    route: VP.puerto,
+    shortcuts: [
+      { name: 'CONTENEDORES', pts: VP.contenedores, width: 10, risky: true },
+    ],
+    boosts: [[760, 420, 180], [560, 300, -90], [300, 340, 0], [760, 510, 0]],
+    ramps: [{ x: 250, y: 238, a: 90, w: 10, l: 5, lift: 3 }],
+    items: [[700, 420], [560, 260], [200, 212], [140, 300], [420, 340], [480, 470], [880, 510]],
+  },
+  {
+    id: 'cerros',
+    world: 'valpo',
+    name: 'CERROS',
+    place: 'Valparaíso · Cerro Concepción · Paseo Gervasoni · Cerro Alegre',
+    color: '#ff6ec7',
+    laps: 3,
+    width: 12,
+    route: VP.cerros,
+    shortcuts: [
+      { name: 'ESCALERA', pts: VP.escalera, width: 9, risky: true },
+      { name: 'PASEO', pts: VP.paseo, width: 9 },
+    ],
+    boosts: [[740, 510, 0], [600, 862, 180], [300, 540, -90]],
+    ramps: [{ x: 446, y: 846, a: 238, w: 9, l: 4, lift: 1 }],
+    items: [[700, 510], [890, 600], [850, 760], [540, 880], [320, 840], [320, 680], [300, 520]],
   },
 ];
 
