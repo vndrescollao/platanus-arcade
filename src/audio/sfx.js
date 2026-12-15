@@ -332,6 +332,24 @@ Object.assign(RECIPES, {
   },
 });
 
+// ---------- Rebufo y alerta de gaviota al líder ----------
+Object.assign(RECIPES, {
+  // Rebufo completo: soplido corto y suave (se repite mucho, debe ser discreto).
+  draft(o) {
+    noise(o.c, o.d, o.t, { dur: 0.35, vol: 0.18, type: 'bandpass', f: 700, f2: 2200, q: 2.5, a: 0.04 });
+    blip(o.c, o.d, o.t + 0.05, { f: 880, f2: 1320, type: 'sine', dur: 0.12, vol: 0.035 });
+  },
+  // La gaviota va por el líder: alarma de dos tonos y graznido. Si el líder eres tú, más fuerte.
+  gullAlert(o, me = false) {
+    const v = me ? 0.24 : 0.1;
+    for (let i = 0; i < (me ? 3 : 2); i++) {
+      blip(o.c, o.d, o.t + i * 0.24, { f: 1175, type: 'pulse25', dur: 0.11, vol: v, curve: 'lin' });
+      blip(o.c, o.d, o.t + i * 0.24 + 0.12, { f: 880, type: 'pulse25', dur: 0.11, vol: v, curve: 'lin' });
+    }
+    RECIPES.gull({ ...o, t: o.t + (me ? 0.75 : 0.5) });
+  },
+});
+
 // Tabla por comodín: use = al activarlo, hit = al golpear o afectar a alguien, end = al terminar.
 export const ITEM_SFX = {
   sopaipilla: { use: 'boost' },

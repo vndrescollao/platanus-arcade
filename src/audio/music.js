@@ -68,7 +68,9 @@ export class Sequencer {
     this.setDelay();
   }
 
-  stepDur() { return 60 / (this.song.bpm * this.tempoMul) / 4; }
+  // Pasos por compás: 16 (semicorcheas) o 12 (tresillos de corchea, 12/8).
+  barSteps() { return this.section().steps || this.song.steps || 16; }
+  stepDur() { return 60 / (this.song.bpm * this.tempoMul) / (this.barSteps() / 4); }
 
   setDelay() {
     if (this.out.delayNode) this.out.delayNode.delayTime.setTargetAtTime(this.stepDur() * 3, this.c.currentTime, 0.05);
@@ -92,7 +94,7 @@ export class Sequencer {
       this.playStep(this.t);
       this.t += this.stepDur();
       this.step++;
-      if (this.step >= 16) {
+      if (this.step >= this.barSteps()) {
         this.step = 0;
         this.bar++;
         this.firstBar = false;
@@ -111,7 +113,8 @@ export class Sequencer {
     const c = this.c, out = this.out, song = this.song, sec = this.section();
     const st = this.step, bar = this.bar;
     const sd = this.stepDur();
-    const t = t0 + (st % 2 === 1 ? (song.swing || 0) * sd * 2 : 0);
+    const N = this.barSteps();
+    const t = t0 + (N === 16 && st % 2 === 1 ? (song.swing || 0) * sd * 2 : 0);
     const chord = sec.chordsP[bar % sec.chordsP.length];
     const lastBar = bar === sec.chords.length - 1;
     const sends = { rev: out.rev, del: out.del };
@@ -127,10 +130,14 @@ export class Sequencer {
     if ((v = hit('s'))) drums.snare(c, d, t, v, sends);
     if ((v = hit('c'))) drums.clap(c, d, t, v, sends);
     if ((v = hit('h'))) drums.hat(c, d, t, v);
-    else if (this.intense && sec.drums !== 'half' && st % 2 === 1) drums.hat(c, d, t, 0.35);
+    else if (this.intense && sec.drums !== 'half' && st % 2 === 1 && N === 16) drums.hat(c, d, t, 0.35);
     if ((v = hit('o'))) drums.ohat(c, d, t, v);
     if ((v = hit('sh'))) drums.shaker(c, d, t, v);
-    if (pat.t && pat.t[st] !== '.') drums.tom(c, d, t, 0.8, sends, [0, 190, 150, 115][Number(pat.t[st])] || 140);
+    if ((v = hit('cg'))) drums.conga(c, d, t, v, sends, 360);
+    if ((v = hit('cl'))) drums.conga(c, d, t, v, sends, 240);
+    if ((v = hit('gu'))) drums.guiro(c, d, t, v);
+    if ((v = hit('cb'))) drums.cowbell(c, d, t, v);
+    if (pat.t && pat.t[st] && pat.t[st] !== '.') drums.tom(c, d, t, 0.8, sends, [0, 190, 150, 115][Number(pat.t[st])] || 140);
     if (st === 0 && bar === 0 && sec.crash && !this.firstBar) drums.crash(c, d, t, 0.9, sends);
     if (this.intense && st === 0 && bar % 4 === 0) drums.crash(c, d, t, 0.5, sends);
 
@@ -140,7 +147,7 @@ export class Sequencer {
       const ch = bp[st];
       if (ch && ch !== '.' && ch !== '-') {
         let len = 1;
-        while (st + len < 16 && bp[st + len] === '-') len++;
+        while (st + len < N && bp[st + len] === '-') len++;
         const root = 36 + ((chord.pc - 36) % 12 + 12) % 12;
         const r = root > 45 ? root - 12 : root;
         const iv = chord.iv;
@@ -152,7 +159,7 @@ export class Sequencer {
     // Colchón (acorde por compás)
     if (sec.pad && st === 0) {
       const base = 55 + ((chord.pc - 55) % 12 + 12) % 12; // raíz entre Sol3 y Fa#4
-      for (const iv of chord.iv.slice(0, 4)) voice(c, d, t, base + iv, sd * 16, INST[inst.pad], sends, (iv % 2 ? 0.25 : -0.25));
+      for (const iv of chord.iv.slice(0, 4)) voice(c, d, t, base + iv, sd * N, INST[inst.pad], sends, (iv % 2 ? 0.25 : -0.25));
     }
 
     // Golpes de acorde
@@ -163,7 +170,7 @@ export class Sequencer {
 
     // Arpegio
     if (sec.arp) {
-      const idx = ARPS[sec.arp][st];
+      const idx = ARPS[sec.arp][st % ARPS[sec.arp].length];
       if (idx >= 0) {
         const iv = chord.iv;
         const tones = [iv[0], iv[1], iv[2], iv[0] + 12, iv[1] + 12, iv[2] + 12];
