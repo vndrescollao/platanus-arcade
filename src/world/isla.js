@@ -59,13 +59,33 @@ const AV = 600; // Avenida de las Palmas
 const W0 = malecon[0], E0 = malecon[malecon.length - 1];
 const malBetween = (xa, xb) => malecon.filter(([x]) => x > Math.min(xa, xb) && x < Math.max(xa, xb));
 
+// Camino del volcán: puntos de control con curvas, suavizados (Chaikin) en un lazo cerrado.
+function chaikin(pts, it) {
+  let p = pts;
+  for (let k = 0; k < it; k++) {
+    const q = [];
+    for (let i = 0; i < p.length; i++) {
+      const [ax, ay] = p[i], [bx, by] = p[(i + 1) % p.length];
+      q.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25], [ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]);
+    }
+    p = q;
+  }
+  return p.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+}
+const SELVA = chaikin([
+  [620, 860], [700, 800], [800, 836], [880, 780], [970, 776], [1050, 836], [1150, 792], [1250, 840], [1330, 796], [1440, 872],
+  [1540, 920], [1600, 1000], [1556, 1066], [1560, 1130], [1500, 1170], [1440, 1200], [1370, 1262], [1290, 1250], [1200, 1310],
+  [1110, 1268], [1030, 1300], [950, 1250], [870, 1210], [880, 1120], [800, 1040], [700, 980], [650, 920],
+], 2);
+const nearestOn = (pts, x, y) => pts.reduce((b, p) => (Math.hypot(p[0] - x, p[1] - y) < Math.hypot(b[0] - x, b[1] - y) ? p : b));
+
 export const IS = {
   playa: [...malecon, [E0[0] - 40, AV], [W0[0] + 50, AV]],
   muelle: [coastPt(-62, 0.915), coastPt(-58, 0.94), coastPt(-36, 0.94), coastPt(-32, 0.915)].map((p) => p.map((v) => Math.round(v))),
   pueblo: [[780, AV], [780, 470], [900, 470], [900, malY(900)], ...malBetween(900, 1140), [1140, malY(1140)], [1140, 470], [1260, 470], [1260, AV]],
   mercado: [[900, 405], [1140, 405]],
-  selva: [[620, 860], [960, 780], [1320, 800], [1560, 960], [1520, 1160], [1300, 1260], [1040, 1290], [860, 1200], [800, 1020]],
-  puente: [[1440, 880], [1440, 1196]],
+  selva: SELVA,
+  puente: [nearestOn(SELVA, 1440, 872), [1440, 1080], nearestOn(SELVA, 1440, 1200)],
   bay: BAY,
 };
 // Río: de la cascada (falda oriente del volcán) al mar.
@@ -124,7 +144,7 @@ export function buildIsla() {
     const [x, y, a] = c, L = 16;
     line(extra.rope ? 'pave' : 'bridge', [[x - Math.cos(a) * L, y - Math.sin(a) * L], [x + Math.cos(a) * L, y + Math.sin(a) * L]], w, 6, extra);
   };
-  bridgeOn([IS.selva[3], IS.selva[4]], [1548, 1066], 17, { name: 'PUENTE', jungleBridge: true });
+  bridgeOn([...IS.selva, IS.selva[0]], [1556, 1066], 17, { name: 'PUENTE', jungleBridge: true });
   bridgeOn(IS.puente, [1440, 1080], 9, { rope: true, name: 'PUENTE COLGANTE' });
 
   // ---------- Pueblo ----------
@@ -247,9 +267,30 @@ export function buildIsla() {
   for (let k = 0; k < 5; k++) deco('flowers', FARO[0] - 6 + k * 5, FARO[1] + 11, { w: 3, h: 2, seed: k + 20, round: true });
 
   // ---------- Selva ----------
+  // Claros en la selva: ruinas de un templo antiguo (inventado) y un caserío con huerta
+  const CLAROS = [
+    { x: 1150, y: 1222, rx: 44, ry: 28, kind: 'ruinas' },
+    { x: 760, y: 930, rx: 40, ry: 30, kind: 'caserio' },
+    { x: 1460, y: 990, rx: 22, ry: 18, kind: 'flores' },
+  ];
+  for (const c of CLAROS) poly('ground', ellipse(c.x, c.y, c.rx, c.ry, 30).map(([x, y], i) => { const k = 1 + 0.1 * Math.sin(i * 2.1); return [c.x + (x - c.x) * k, c.y + (y - c.y) * k]; }), 2, { clearing: true });
+  const inClaro = (x, y) => CLAROS.some((c) => Math.hypot((x - c.x) / (c.rx + 4), (y - c.y) / (c.ry + 4)) < 1);
+  { // templo escalonado, columnas caídas y piedras con musgo
+    const c = CLAROS[0];
+    if (!B.rectNearRoad(c.x - 13, c.y - 13, c.x + 13, c.y + 13, 2)) rect('building', c.x - 13, c.y - 13, c.x + 13, c.y + 13, 4, { h: 12, style: 'temple', name: 'RUINAS' });
+    for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, r = 20 + D() * 8; const x = c.x + Math.cos(a) * r * 1.3, y = c.y + Math.sin(a) * r * 0.9; if (!B.nearRoad(x, y, 2)) deco(D() < 0.5 ? 'column' : 'rock', x, y, { s: Math.floor(D() * 4), a: Math.floor(D() * 4), r: 3 }); }
+  }
+  { // caserío: chozas de paja alrededor de un patio, huerta y fogata
+    const c = CLAROS[1];
+    for (const [dx, dy] of [[-22, -10], [-6, -18], [12, -12], [20, 8], [-18, 12]]) { const x = c.x + dx, y = c.y + dy; if (!B.rectNearRoad(x - 5, y - 4, x + 5, y + 4, 2)) rect('building', x - 5, y - 4, x + 5, y + 4, 4, { h: 4, style: 'hut' }); }
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 5; i++) deco('tree', c.x - 6 + i * 3, c.y + 12 + j * 2.6, { canopy: 1.6, sp: 'bush', v: 1, r: 2 });
+    deco('fire', c.x, c.y, { r: 3 });
+  }
+  { const c = CLAROS[2]; for (let k = 0; k < 9; k++) deco('flowers', c.x - 14 + (k % 3) * 12 + D() * 3, c.y - 10 + Math.floor(k / 3) * 9, { w: 6, h: 4, seed: 40 + k, round: true }); }
+
   // Cascada en la falda oriente del volcán
   deco('falls', 1306, 1058, { r: 30 });
-  const clear = (x, y, m) => B.nearRoad(x, y, m) || islandR(x, y) > 0.93 || inBay(x, y) || Math.hypot((x - LAGUNA.x) / (LAGUNA.rx + 16), (y - LAGUNA.y) / (LAGUNA.ry + 14)) < 1
+  const clear = (x, y, m) => B.nearRoad(x, y, m) || islandR(x, y) > 0.93 || inBay(x, y) || inClaro(x, y) || Math.hypot((x - LAGUNA.x) / (LAGUNA.rx + 16), (y - LAGUNA.y) / (LAGUNA.ry + 14)) < 1
     || (x > 700 && x < 1340 && y > 225 && y < AV + 6) || (x > 1336 && x < 1550 && y > 290 && y < 570) || Math.hypot(x - FARO[0] - 14, y - FARO[1]) < 40;
   const nearRio = (x, y, m) => { for (let i = 0; i < RIO.length - 1; i++) { const [ax, ay] = RIO[i], [bx, by] = RIO[i + 1]; const L2 = (bx - ax) ** 2 + (by - ay) ** 2, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2)); if (Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)) < m) return true; } return false; };
   for (let y = 200; y < HH - 160; y += 7) for (let x = 200; x < WW - 180; x += 7) {
@@ -263,16 +304,19 @@ export function buildIsla() {
     if (dv < 48 || Math.hypot(jx - 1306, jy - 1062) < 22) continue; // cráter, cumbre pelada y cascada
     if (dv < VOLCAN.r && D() < 0.3 + 0.6 * (1 - dv / VOLCAN.r)) continue;
     const s = D();
-    if (s < 0.22) deco('palm', jx, jy, { canopy: 3.8 + D() * 1.4, r: 7 });
-    else deco('tree', jx, jy, { canopy: 3.2 + D() * 2.2, sp: s < 0.5 ? 'euca' : s < 0.94 ? 'bush' : s < 0.97 ? 'jaca' : 'rose', r: 7, v: Math.floor(D() * 4) });
+    if (s < 0.18) deco('palm', jx, jy, { canopy: 3.8 + D() * 1.4, r: 7 });
+    else if (s < 0.28) deco('banana', jx, jy, { v: Math.floor(D() * 4), r: 4 });
+    else if (s < 0.34) deco('fern', jx, jy, { v: Math.floor(D() * 4), r: 3 });
+    else deco('tree', jx, jy, { canopy: 3 + D() * 2.4, sp: s < 0.55 ? 'euca' : s < 0.72 ? 'platano' : s < 0.95 ? 'bush' : s < 0.98 ? 'jaca' : 'rose', r: 7, v: Math.floor(D() * 4) });
   }
   // rocas y flores silvestres junto al camino
-  for (let k = 0; k < 160; k++) {
+  for (let k = 0; k < 420; k++) {
     const i = Math.floor(D() * IS.selva.length), [ax, ay] = IS.selva[i], [bx, by] = IS.selva[(i + 1) % IS.selva.length], t = D();
     const L = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / L, ny = (bx - ax) / L, s = D() < 0.5 ? -1 : 1, off = 10 + D() * 4;
     const x = ax + (bx - ax) * t + nx * s * off, y = ay + (by - ay) * t + ny * s * off;
     if (B.nearRoad(x, y, 1.5) || nearRio(x, y, 8)) continue;
-    if (D() < 0.5) deco('rock', x, y, { s: Math.floor(D() * 4), r: 3 }); else deco('flowers', x, y, { w: 4, h: 3, seed: k, round: true });
+    const q = D();
+    if (q < 0.3) deco('rock', x, y, { s: Math.floor(D() * 4), r: 3 }); else if (q < 0.55) deco('fern', x, y, { v: Math.floor(D() * 4), r: 3 }); else if (q < 0.75) deco('banana', x, y, { v: Math.floor(D() * 4), r: 4 }); else deco('flowers', x, y, { w: 4, h: 3, seed: k, round: true });
   }
   // Bananeras (hileras) al oriente del camino norte de la selva
   for (let y = 660; y < 760; y += 6) for (let x = 1120; x < 1300; x += 6) if (!B.nearRoad(x, y, 3)) deco('tree', x + (y % 12 ? 3 : 0), y, { canopy: 2.4, sp: 'bush', v: 2, r: 4 });

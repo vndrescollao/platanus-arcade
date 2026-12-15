@@ -5,7 +5,7 @@ import { PXM, CHUNK } from '../config.js';
 import { drawShape } from './track.js';
 import { WorldRenderer, U, NOISE, BAYER, hash2 } from './worldrender.js';
 import { treeSprite, flowerbed } from '../gfx/mapsprites.js';
-import { rgb, shade, tint, rot90, lamp2Sprite, benchSprite, stallSprite, rowboatSprite, umbrellaSprite, chairSprite, surfSprite, rockSprite } from '../gfx/worldsprites.js';
+import { rgb, shade, tint, rot90, lamp2Sprite, benchSprite, stallSprite, rowboatSprite, umbrellaSprite, chairSprite, surfSprite, rockSprite, bananaSprite, fernSprite, columnSprite, fireSprite } from '../gfx/worldsprites.js';
 
 const PAL = {
   ground: '#7fd35a', grass1: '#6cc24c', grassHi: '#9be36e', jungle: '#44b04c',
@@ -28,7 +28,7 @@ const isHigh = (f) => f.type === 'building' || f.type === 'tower' || f.type === 
 
 function ground(ctx, f) {
   switch (f.type) {
-    case 'ground': drawShape(ctx, f, f.cape ? PAL.grass1 : PAL.ground); break;
+    case 'ground': drawShape(ctx, f, f.cape ? PAL.grass1 : f.clearing ? PAL.grassHi : PAL.ground); break;
     case 'hill': drawShape(ctx, f, PAL.hill); break;
     case 'water': drawShape(ctx, f, f.river || f.lagoon ? PAL.sea1 : PAL.sea); break;
     case 'sand': drawShape(ctx, f, PAL.sand); break;
@@ -119,6 +119,7 @@ function shadow(c, f) {
   } else if (f.type === 'deco') {
     if (f.d === 'tree' || f.d === 'palm') { const r = f.canopy || 3; c.beginPath(); c.ellipse(f.x + r * 0.5, f.y + r * 0.42, r * 0.9, r * 0.85, 0, 0, Math.PI * 2); c.fill(); }
     else if (f.d === 'umbrella') { c.beginPath(); c.ellipse(f.x + 1.2, f.y + 1, 2.1, 2, 0, 0, Math.PI * 2); c.fill(); }
+    else if (f.d === 'banana') { c.beginPath(); c.ellipse(f.x + 1.2, f.y + 1, 2.2, 2, 0, 0, Math.PI * 2); c.fill(); }
     else if (f.d === 'rock') { c.beginPath(); c.ellipse(f.x + 0.6, f.y + 0.5, 1, 0.9, 0, 0, Math.PI * 2); c.fill(); }
   } else if (f.type === 'pave' && (f.pier || f.rope)) {
     if (f.kind === 'rect') c.fillRect(f.x1, f.y0 + 1, 1.2, f.y1 - f.y0);
@@ -353,6 +354,34 @@ function falls(P, f) {
   for (let k = 0; k < 14; k++) { const a = k * 0.9, r = 5 + (k % 3) * 2; P.rectM(f.x + 6 + Math.cos(a) * r, f.y + 6 + Math.sin(a) * r * 0.7, f.x + 6.6 + Math.cos(a) * r, f.y + 6.6 + Math.sin(a) * r * 0.7, '#ffffff'); }
 }
 
+// Templo escalonado en ruinas (inventado): terrazas de piedra cada vez más claras, escalinata al norte,
+// santuario arriba, bloques con musgo y enredaderas.
+function temple(P, f, X0, Y0, w, h) {
+  const steps = 5, sw = Math.floor(Math.min(w, h) / (steps * 2 + 2));
+  const tones = ['#8a8270', '#a49c88', '#bcb49e', '#d0c8b2', '#e2dac4'];
+  for (let k = 0; k < steps; k++) {
+    const o = k * sw, x = X0 + o, y = Y0 + o, ww = w - 2 * o, hh = h - 2 * o;
+    P.rect(x, y, ww, hh, tones[k]);
+    P.rect(x, y + hh - 2, ww, 2, '#6a6454'); P.rect(x + ww - 2, y, 2, hh, '#7a7464');
+    P.rect(x, y, ww, 1, '#f0e8d4');
+    for (let i = x + 3; i < x + ww - 3; i += 5) P.px(i, y + 2 + (i % 3), '#9a927e');
+  }
+  // escalinata al norte
+  const sx = X0 + Math.floor(w / 2) - Math.floor(sw * 1.2), swd = Math.floor(sw * 2.4);
+  for (let y = Y0; y < Y0 + steps * sw; y++) P.rect(sx, y, swd, 1, (y - Y0) % 3 === 0 ? '#7a7464' : '#d8d0bc');
+  // santuario
+  const o = steps * sw, cx0 = X0 + o, cy0 = Y0 + o, cw = w - 2 * o, ch = h - 2 * o;
+  P.rect(cx0, cy0, cw, ch, '#6a6454'); P.rect(cx0 + 2, cy0 + 2, cw - 4, ch - 4, '#3a3630');
+  P.rect(cx0 + Math.floor(cw / 2) - 2, cy0, 4, 3, '#e2dac4');
+  // musgo y enredaderas
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const n = hash2(X0 + x, Y0 + y);
+    if (n < 0.05) P.px(X0 + x, Y0 + y, n < 0.02 ? '#4a9a3a' : '#6aba4a');
+    else if (n > 0.995) P.px(X0 + x, Y0 + y, '#ff7eb6');
+  }
+  frame(P, X0, Y0, w, h, '#5a5446');
+}
+
 function drawBuilding(P, f, rnd) {
   const X0 = P.X(f.x0), Y0 = P.Y(f.y0), X1 = P.X(f.x1), Y1 = P.Y(f.y1);
   const w = X1 - X0, h = Y1 - Y0;
@@ -362,6 +391,7 @@ function drawBuilding(P, f, rnd) {
     case 'church': return church(P, f, X0, Y0, w, h);
     case 'market': return market(P, f, X0, Y0, w, h);
     case 'hotel': return hotel(P, f, X0, Y0, w, h, rnd);
+    case 'temple': return temple(P, f, X0, Y0, w, h);
     default: return casita(P, f, X0, Y0, w, h, rnd);
   }
 }
@@ -389,6 +419,10 @@ function sprite(f) {
     case 'chair': return chairSprite(f.c);
     case 'surf': return surfSprite(f.c);
     case 'rock': return rockSprite(f.s || 0);
+    case 'banana': return bananaSprite(f.v || 0);
+    case 'fern': return fernSprite(f.v || 0);
+    case 'column': return columnSprite(f.a || 0);
+    case 'fire': return fireSprite();
     case 'flowers': return flowerbed(Math.round(f.w * PXM), Math.round(f.h * PXM), f.seed || 0, f.round !== false);
     default: return null;
   }
@@ -408,7 +442,7 @@ export const ISLA_THEME = {
   order: ORDER,
   shadowTint: [0.66, 0.74, 0.86],
   pad: (f) => (f.type === 'deco' ? (f.d === 'falls' ? 22 : f.canopy ? f.canopy * 1.6 + 1 : 4) : f.type === 'building' ? 9 : f.type === 'tower' ? 22 : 2),
-  clearR: (f) => (f.d === 'tree' || f.d === 'palm' ? f.canopy || 3 : f.d === 'falls' || f.d === 'flowers' || f.d === 'stall' ? -1 : f.d === 'umbrella' ? 2 : 1.2),
+  clearR: (f) => (f.d === 'tree' || f.d === 'palm' ? f.canopy || 3 : f.d === 'banana' ? 2.4 : f.d === 'fern' ? 1.4 : f.d === 'falls' || f.d === 'flowers' || f.d === 'stall' ? -1 : f.d === 'umbrella' ? 2 : 1.2),
 };
 
 export class IslaRenderer extends WorldRenderer {

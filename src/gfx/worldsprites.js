@@ -258,3 +258,69 @@ export function rockSprite(s) {
     });
   });
 }
+
+// ---------- Selva (isla) ----------
+// Platanera: hojas anchas y largas que salen del centro, verde lima con la nervadura clara.
+export function bananaSprite(v) {
+  return memo('banana' + v, () => {
+    const r = rng(v * 41 + 9), S = 31, c = 15;
+    return make(S, S, (set) => {
+      const n = 6 + (v % 2);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + r() * 0.5, len = 11 + r() * 3;
+        for (let s = 1; s < len; s += 0.4) {
+          const t = s / len, w = Math.sin(t * Math.PI) * 3.2, nx = -Math.sin(a), ny = Math.cos(a);
+          const x = c + Math.cos(a) * s, y = c + Math.sin(a) * s;
+          for (let k = -w; k <= w; k += 0.5) {
+            const lit = Math.cos(a + Math.PI * 0.75);
+            const col = Math.abs(k) < 0.5 ? '#d8f08a' : Math.abs(k) > w - 0.6 ? '#3e8a2e' : lit > 0.2 ? '#9ad84a' : lit > -0.4 ? '#76c23c' : '#5aa632';
+            set(x + nx * k, y + ny * k, col);
+          }
+          if (t > 0.5 && (Math.floor(s * 2) + i) % 5 === 0) set(x + nx * w, y + ny * w, null);
+        }
+      }
+      set(c, c, '#5a7a2a'); set(c + 1, c, '#5a7a2a');
+    });
+  });
+}
+// Helecho: frondas finas y oscuras, bajo los árboles.
+export function fernSprite(v) {
+  return memo('fern' + v, () => {
+    const r = rng(v * 59 + 3), S = 19, c = 9;
+    return make(S, S, (set) => {
+      const n = 7;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + r() * 0.4, len = 7 + r() * 2;
+        for (let s = 0.5; s < len; s += 0.5) {
+          const x = c + Math.cos(a) * s, y = c + Math.sin(a) * s, nx = -Math.sin(a), ny = Math.cos(a), w = (1 - s / len) * 2.2;
+          set(x, y, '#2f7a3a');
+          if (Math.floor(s * 2) % 2 === 0) { set(x + nx * w, y + ny * w, '#4aa04a'); set(x - nx * w, y - ny * w, '#3a8c42'); }
+        }
+      }
+    });
+  });
+}
+// Columna de piedra caída con musgo (ruinas).
+export function columnSprite(q) {
+  return memo('column' + q, () => {
+    const cv = make(24, 9, (set) => {
+      for (let x = 0; x < 24; x++) for (let y = 0; y < 9; y++) {
+        const end = x < 2 || x > 21;
+        let col = y === 0 || y === 8 ? '#7a7464' : y < 3 ? '#d8d0bc' : y > 6 ? '#a49c88' : '#c0b8a2';
+        if (end) col = '#8a8270';
+        if (x % 6 === 0 && !end) col = '#9a927e';
+        if ((x * 7 + y * 3) % 11 === 0) col = '#6aa84a';
+        set(x, y, col);
+      }
+    });
+    return rot90(cv, q);
+  });
+}
+// Fogata del caserío con piedras alrededor.
+export function fireSprite() {
+  return memo('fire', () => make(13, 13, (set) => {
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; set(6 + Math.cos(a) * 5, 6 + Math.sin(a) * 5, '#8a8270'); set(6 + Math.cos(a) * 4.5, 6 + Math.sin(a) * 4.5, '#a49c88'); }
+    for (let y = 3; y < 10; y++) for (let x = 3; x < 10; x++) { const d = Math.hypot(x - 6, y - 6); if (d < 3.2) set(x, y, d < 1.2 ? '#fff2a0' : d < 2.2 ? '#ffb030' : '#ef5a2a'); }
+    set(4, 8, '#6a4220'); set(8, 4, '#6a4220');
+  }));
+}
