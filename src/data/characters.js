@@ -19,36 +19,6 @@ export const CHARACTERS = [
     mod: { accel: 2, weight: -2, offroad: 1 },
     look: { dog: true, fur: '#e3b268', furDark: '#c48a3f', tongue: '#ff7aa2' },
   },
-  {
-    id: 'caracol', name: 'CARACOL', color: '#7bd35a', accent: '#e1ff00',
-    traits: ['Resistente'],
-    mod: { weight: 2, durability: 2, speed: -1 },
-    look: { snail: true, body: '#b9e07a', shell: '#8a5a2b' },
-  },
-  {
-    id: 'lobo', name: 'LOBO', color: '#5ef0ff', accent: '#2a8aa0',
-    traits: ['Pesado', 'Rápido'],
-    mod: { weight: 2, speed: 1, handling: -1 },
-    look: { seal: true, body: '#7f8f9c' },
-  },
-  {
-    id: 'gabi', name: 'GAVIOTA', color: '#f7ffd8', accent: '#ffb02e',
-    traits: ['Ágil'],
-    mod: { accel: 1, handling: 1, weight: -1 },
-    look: { gull: true, body: '#f4f4ee' },
-  },
-  {
-    id: 'campanil', name: 'ROBOT', color: '#ffb02e', accent: '#ff6ec7',
-    traits: ['Resistente', 'Rápido'],
-    mod: { durability: 1, speed: 1 },
-    look: { robot: true, body: '#d9d2c0' },
-  },
-  {
-    id: 'jibia', name: 'JIBIA', color: '#c9a2ff', accent: '#ff6ec7',
-    traits: ['Manejo'],
-    mod: { handling: 2, offroad: -1 },
-    look: { squid: true, body: '#e7869a' },
-  },
   // Clásicos: folclor chileno y literatura de dominio público (diseños propios).
   { id: 'pincoya', name: 'PINCOYA', color: '#35b59a', accent: '#f7cc5c', traits: ['Manejo', 'Liviana'], mod: { handling: 2, offroad: 1, weight: -1 }, look: { classic: true } },
   { id: 'camahueto', name: 'CAMAHUETO', color: '#ffd86b', accent: '#5ac8f0', traits: ['Pesado', 'Resistente'], mod: { weight: 2, durability: 2, accel: -1 }, look: { classic: true } },
