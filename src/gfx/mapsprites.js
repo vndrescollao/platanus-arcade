@@ -6,10 +6,10 @@ import { rng } from '../util.js';
 export const SP = {
   out: '#14200f',
   // árboles
-  pl0: '#1f4419', pl1: '#2f6424', pl2: '#4a8a30', pl3: '#79b443', // plátano oriental
-  pi0: '#102a1a', pi1: '#1a4027', pi2: '#295a34', pi3: '#3f7a44', // pino
-  eu0: '#24392a', eu1: '#3b5a44', eu2: '#5d8065', eu3: '#8db08a', // eucalipto
-  pa0: '#2a4a14', pa1: '#4f7c1e', pa2: '#7fae2e', pa3: '#b8d860', trunk: '#7a5634', // palmera
+  pl0: '#2a5a20', pl1: '#3e7e2c', pl2: '#5ea43a', pl3: '#94cc52', // plátano oriental
+  pi0: '#16382a', pi1: '#235438', pi2: '#357046', pi3: '#4f9256', // pino
+  eu0: '#2c4a36', eu1: '#466e52', eu2: '#6c9674', eu3: '#a2c69c', // eucalipto
+  pa0: '#32561a', pa1: '#5a8c24', pa2: '#8cc036', pa3: '#c4e66c', trunk: '#7a5634', // palmera
   ja0: '#3e2a66', ja1: '#6a4aa8', ja2: '#9a78d8', ja3: '#c8aaf4', // jacarandá
   ro0: '#3a1c2c', ro1: '#a33c5c', ro2: '#e0688a', ro3: '#ffa8c0', // ciruelo en flor
   // flores
@@ -272,3 +272,82 @@ export function flowerbed(wpx, hpx, seed, round = true) {
 }
 
 export const SPRITE_COLORS = Object.values(SP).concat(CAR_COLORS.flat());
+
+// ---------- Obstáculos de pista (los usa la simulación: chocar, romper, saltar) ----------
+// obstacleSprite(kind, broken) → lienzo a 6 px por metro, centrado en el objeto, con borde oscuro.
+// kinds: 'crate' (caja 2×2 m), 'barrels' (tres tambores), 'cones' (cono 1 m), 'hay' (fardo redondo 2,4 m).
+const OB = {
+  wood: '#c8843c', woodHi: '#eaa65a', woodD: '#8a5424', nail: '#5a3a1e',
+  bar: '#2f7fd8', barHi: '#6eb0ff', barD: '#1a4a8a', barTop: '#9cc8ff', barBand: '#f2f2e6',
+  cone: '#ff7a1a', coneHi: '#ffb060', coneD: '#c04a08', coneW: '#fff6e6', base: '#2a2a2a',
+  hay: '#e8c048', hayHi: '#ffe48a', hayD: '#b08a26', hayS: '#8a6a1a', ink: '#1c140c',
+};
+export function obstacleSprite(kind, broken = false) {
+  return memo(`ob|${kind}|${broken ? 1 : 0}`, () => {
+    if (kind === 'crate') {
+      if (broken) return make(18, 16, (set) => {
+        const plank = (x, y, l, vert) => { for (let k = 0; k < l; k++) { const X = vert ? x : x + k, Y = vert ? y + k : y; set(X, Y, OB.woodHi); set(vert ? X + 1 : X, vert ? Y : Y + 1, OB.wood); set(vert ? X + 2 : X, vert ? Y : Y + 2, OB.woodD); } };
+        plank(1, 2, 9, false); plank(8, 9, 9, false); plank(3, 7, 8, true); plank(13, 1, 7, true); set(5, 3, OB.nail); set(12, 10, OB.nail);
+      });
+      return make(14, 14, (set) => {
+        for (let y = 0; y < 14; y++) for (let x = 0; x < 14; x++) {
+          const e = x === 0 || y === 0 || x === 13 || y === 13;
+          const frame = x <= 2 || y <= 2 || x >= 11 || y >= 11;
+          const diag = Math.abs(x - y) <= 1;
+          let c = e ? OB.ink : frame ? (x <= 2 || y <= 2 ? OB.woodHi : OB.woodD) : diag ? OB.woodHi : ((y >> 1) % 2 ? OB.wood : OB.woodD);
+          if (!e && frame && (x === 1 || x === 12) && (y === 1 || y === 12)) c = OB.nail;
+          set(x, y, c);
+        }
+      });
+    }
+    if (kind === 'barrels') {
+      const drum = (set, cx, cy, r, dent) => {
+        for (let y = -r - 1; y <= r + 1; y++) for (let x = -r - 1; x <= r + 1; x++) {
+          const d = Math.hypot(x + (dent && x > 0 ? 1 : 0), y);
+          if (d > r + 0.6) continue;
+          const lit = x * -0.62 + y * -0.78;
+          let c = d > r - 0.4 ? OB.ink : d > r - 1.3 ? (lit > -1 ? OB.barHi : OB.bar) : d > r - 2 ? OB.barD : lit > 0.8 ? OB.barTop : OB.bar;
+          if ((x === -1 && y === -1) || (x === 1 && y === 1)) c = OB.barBand; // tapones
+          set(cx + x, cy + y, c);
+        }
+      };
+      if (broken) return make(20, 14, (set) => { drum(set, 5, 7, 4, true); drum(set, 14, 6, 4, true); });
+      return make(16, 15, (set) => { drum(set, 4, 4, 4, false); drum(set, 11, 4, 4, false); drum(set, 8, 10, 4, false); });
+    }
+    if (kind === 'cones') {
+      if (broken) return make(10, 8, (set) => {
+        for (let x = 0; x < 9; x++) for (let y = 0; y < 7; y++) {
+          const w = 0.5 + x * 0.36, cy = 3.5;
+          if (Math.abs(y - cy) > w) continue;
+          const c = Math.abs(y - cy) > w - 0.8 ? OB.ink : x > 3 && x < 6 ? OB.coneW : y < cy ? OB.coneHi : OB.cone;
+          set(x, y, c);
+        }
+        for (let y = 0; y < 8; y++) set(9, y, OB.base);
+      });
+      return make(9, 9, (set) => {
+        for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+          const ax = Math.abs(x - 4), ay = Math.abs(y - 4);
+          if (ax + ay > 6 || ax > 4 || ay > 4) continue;
+          const d = Math.hypot(x - 4, y - 4);
+          const c = ax === 4 || ay === 4 || ax + ay === 6 ? OB.base : d < 1.2 ? OB.coneHi : d < 2.2 ? OB.coneW : x + y < 8 ? OB.coneHi : OB.cone;
+          set(x, y, c);
+        }
+      });
+    }
+    // fardo de paja redondo
+    if (broken) return make(20, 18, (set) => {
+      const r = rng(77);
+      for (let k = 0; k < 90; k++) { const x = r() * 20, y = r() * 18, l = 1 + r() * 3; for (let j = 0; j < l; j++) set(x + j, y + j * (r() < 0.5 ? 0 : 1), r() < 0.5 ? OB.hay : r() < 0.6 ? OB.hayHi : OB.hayD); }
+    });
+    return make(16, 16, (set) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const dx = x - 7.5, dy = y - 7.5, d = Math.hypot(dx, dy);
+        if (d > 7.6) continue;
+        const sw = Math.sin(Math.atan2(dy, dx) * 1 + d * 1.3);
+        const lit = dx * -0.62 + dy * -0.78;
+        const c = d > 6.8 ? OB.ink : sw > 0.75 ? OB.hayS : lit > 2.5 ? OB.hayHi : lit < -3 ? OB.hayD : OB.hay;
+        set(x, y, c);
+      }
+    });
+  });
+}

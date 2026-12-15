@@ -23,10 +23,11 @@ export const game = {
   ],
   circuit: 'centro',
   mode: 'race', // 'race' | 'cup'
+  cupId: 'conce',
   difficulty: 1, // 0 baja, 1 media, 2 alta
   wear: true,
   laps: 2,
-  cup: null, // { index, points: {charId: pts}, results: [] }
+  cup: null, // { id, name, order, index, points: {charId: pts}, results: [[{charId, pts}]] }
   records: {}, // circuitId -> { lap, race, lapBy, raceBy }
   muted: false,
   test: null, // usado por las pruebas automáticas
@@ -58,6 +59,8 @@ export async function loadGame() {
       });
     }
     if (CIRCUITS.some((c) => c.id === v.circuit)) game.circuit = v.circuit;
+    if (v.mode === 'race' || v.mode === 'cup') game.mode = v.mode;
+    if (typeof v.cupId === 'string') game.cupId = v.cupId;
     if ([0, 1, 2].includes(v.difficulty)) game.difficulty = v.difficulty;
     if (typeof v.wear === 'boolean') game.wear = v.wear;
     if (Number.isInteger(v.laps) && v.laps >= 1 && v.laps <= 5) game.laps = v.laps;
@@ -81,6 +84,6 @@ export function saveGame() {
     records[k] = { lap: isFinite(r.lap) ? r.lap : null, race: isFinite(r.race) ? r.race : null, lapBy: r.lapBy, raceBy: r.raceBy };
   }
   return store().set(KEY, {
-    sel: game.sel, circuit: game.circuit, difficulty: game.difficulty, wear: game.wear, laps: game.laps, muted: game.muted, records,
+    sel: game.sel, circuit: game.circuit, mode: game.mode, cupId: game.cupId, difficulty: game.difficulty, wear: game.wear, laps: game.laps, muted: game.muted, records,
   });
 }

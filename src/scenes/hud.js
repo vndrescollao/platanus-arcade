@@ -119,6 +119,9 @@ export class HudScene extends Phaser.Scene {
     if (!race || !race.sim) return;
     if (this.cover && !race.loading && !this.coverFading) {
       this.coverFading = true;
+      const cup = game.cup;
+      const intro = race.circuit.name + (cup ? '  ' + (cup.index + 1) + '/' + cup.order.length : '');
+      for (const w of this.views) this.say(w, intro, PAL.white, 2.6);
       this.tweens.add({ targets: this.cover, alpha: 0, duration: 250, onComplete: () => { this.cover.destroy(); this.cover = null; } });
     }
     const sim = race.sim;

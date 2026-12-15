@@ -201,7 +201,7 @@ export class Track {
     const c2 = cc.getContext('2d', { willReadFrequently: true });
     c2.translate(-rx, -ry);
     c2.strokeStyle = '#fff'; c2.lineCap = 'round'; c2.lineJoin = 'round';
-    const half = this.c.width / 2 + 7;
+    const half = (this.c.corridor || this.c.width + 14) / 2;
     c2.lineWidth = half * 2;
     c2.beginPath();
     this.c.route.forEach(([x, y], i) => (i ? c2.lineTo(x, y) : c2.moveTo(x, y)));

@@ -33,7 +33,7 @@ check(true, 'título cargó');
 
 // Rejilla de colisión: un cambio de arte no debe mover nada manejable. Si un cambio de pista es intencional,
 // actualiza estos valores (hash FNV-1a de la rejilla de superficie y del corredor de cada circuito).
-const GRID_HASH = { centro: '4127262', puentes: '1e3a3b4a', cerro: 'd7093923', puerto: '3dcf723f', cerros: '6252f835' };
+const GRID_HASH = { centro: '3137297c', puentes: '893b4e87', cerro: '4c67e45e', puerto: '3dcf723f', cerros: '6252f835' };
 const hashes = await p.evaluate(async () => {
   try {
     const { worldFor } = await import('/src/world/worlds.js');
@@ -90,7 +90,7 @@ async function race({ players, circuit, laps, speed, shots, fpsCheck }) {
   await key('Enter');
   if (players === 2) await key('Digit2');
   await scene('select');
-  await p.evaluate(([c, l]) => { window.__turbo.state.circuit = c; window.__turbo.state.laps = l; }, [circuit, laps]);
+  await p.evaluate(([c, l]) => { window.__turbo.state.circuit = c; window.__turbo.state.laps = l; window.__turbo.state.mode = 'race'; }, [circuit, laps]);
   await key('KeyD'); await key('KeyA'); // refresca
   if (shots) await p.screenshot({ path: `${OUT}/select-${circuit}.png` });
   await p.evaluate(([s]) => { window.__turbo.state.test = { autopilot: true, speed: s }; }, [fpsCheck ? 1 : speed]);
@@ -127,6 +127,40 @@ await race({ players: 2, circuit: 'puentes', laps: 1, speed: 6, shots: true, fps
 await race({ players: 1, circuit: 'cerro', laps: 1, speed: 6, shots: true });
 await race({ players: 1, circuit: 'puerto', laps: 1, speed: 6, shots: true, fpsCheck: true });
 await race({ players: 2, circuit: 'cerros', laps: 1, speed: 6, shots: true, fpsCheck: true });
+
+// --- Copa completa: tabla tras cada carrera y podio final ---
+{
+  await scene('title');
+  await p.evaluate(() => { window.__turbo.game.scene.getScene('title').sel = 0; });
+  await key('Space');
+  await scene('garage');
+  await key('Enter');
+  await scene('select');
+  await p.evaluate(() => { const s = window.__turbo.state; s.mode = 'cup'; s.laps = 1; s.test = { autopilot: true, speed: 6 }; });
+  await key('KeyD'); await key('KeyA');
+  await p.screenshot({ path: `${OUT}/select-copa.png` });
+  await key('Enter');
+  const nRaces = await p.evaluate(() => window.__turbo.state.cup.order.length);
+  check(nRaces >= 3, `copa con ${nRaces} circuitos`);
+  for (let k = 1; k <= nRaces; k++) {
+    await p.waitForFunction((k) => window.__turbo.scene === 'results' && window.__turbo.cup && window.__turbo.cup.results.length === k, k, { timeout: 600000 });
+    await wait(400);
+    if (k === 1) await p.screenshot({ path: `${OUT}/copa-carrera-1.png` });
+    await key('Space'); // TABLA
+    await wait(1200);
+    await p.screenshot({ path: `${OUT}/copa-tabla-${k}.png` });
+    const t = await p.evaluate(() => { const c = window.__turbo.state.cup; return { pts: Object.values(c.points).reduce((a, b) => a + b, 0), n: Object.keys(c.points).length }; });
+    check(t.n === 8 && t.pts === 58 * k, `tabla tras carrera ${k}: 8 corredores, ${t.pts} puntos repartidos`);
+    await key('Space'); // SIGUIENTE o PODIO
+  }
+  await wait(1500);
+  await p.screenshot({ path: `${OUT}/copa-podio.png` });
+  const pod = await p.evaluate(() => window.__turbo.podium);
+  check(pod && pod.length === 8 && pod[0].pts >= pod[1].pts, `podio final (${pod && pod.slice(0, 3).map((s) => s.charId + ' ' + s.pts).join(', ')})`);
+  await key('KeyD'); await key('Space'); // MENÚ
+  await scene('title');
+  check(true, 'copa vuelve al menú');
+}
 
 check(errors.length === 0, 'sin errores en consola' + (errors.length ? ':\n' + errors.slice(0, 10).join('\n') : ''));
 await b.close();
