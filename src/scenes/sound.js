@@ -5,12 +5,11 @@ import { C, themeBg, lacePanel, ribbon } from '../theme.js';
 import { game, saveGame } from '../state.js';
 import { inputs } from '../input.js';
 import { txt, setTxt, pill } from '../ui.js';
-import { sfx, playMusic, settings, setVolume, setMuted, unlockAudio, SONGS, nowPlaying, audioCtx } from '../audio.js';
+import { sfx, playMusic, settings, setVolume, setMuted, unlockAudio, SONGS, JUKEBOX, nowPlaying, audioCtx } from '../audio.js';
 import { buses } from '../audio/core.js';
 
 const ROWS = ['on', 'master', 'music', 'sfx', 'song', 'back'];
 const NAMES = { on: 'SONIDO', master: 'GENERAL', music: 'MÚSICA', sfx: 'EFECTOS', song: 'TEMA', back: 'VOLVER' };
-const SONG_IDS = ['plaza', 'diagonal', 'puentes', 'cerro', 'costanera', 'podio'];
 const Y0 = 84, DY = 34, BX = 250;
 
 export class SoundScene extends Phaser.Scene {
@@ -29,7 +28,7 @@ export class SoundScene extends Phaser.Scene {
     this.bars = this.add.graphics();
     this.eq = this.add.graphics();
     this.row = 1;
-    this.songIdx = Math.max(0, SONG_IDS.indexOf(nowPlaying() || 'plaza'));
+    this.songIdx = Math.max(0, JUKEBOX.indexOf(nowPlaying() || 'plaza'));
     this.freq = null;
     this.refresh();
     window.__turbo.scene = 'sound';
@@ -50,8 +49,8 @@ export class SoundScene extends Phaser.Scene {
       return true;
     }
     if (r === 'song') {
-      this.songIdx = (this.songIdx + d + SONG_IDS.length) % SONG_IDS.length;
-      playMusic(SONG_IDS[this.songIdx]);
+      this.songIdx = (this.songIdx + d + JUKEBOX.length) % JUKEBOX.length;
+      playMusic(JUKEBOX[this.songIdx]);
       sfx.nav();
       return true;
     }
@@ -93,7 +92,7 @@ export class SoundScene extends Phaser.Scene {
       row.label.setTint(sel ? C.white : C.ink);
       let v = '';
       if (r === 'on') v = game.muted ? 'NO' : 'SÍ';
-      else if (r === 'song') v = (sel ? '◀ ' : '') + SONGS[SONG_IDS[this.songIdx]].name + (sel ? ' ▶' : '');
+      else if (r === 'song') v = (sel ? '◀ ' : '') + SONGS[JUKEBOX[this.songIdx]].name + (sel ? ' ▶' : '');
       else if (r !== 'back') {
         const n = settings[r], y = Y0 + i * DY - 4;
         pill(b, BX, y, 260, 8, game.muted ? 0 : n / 10, sel ? C.white : C.rose, sel ? C.berry : C.blush);
