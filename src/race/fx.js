@@ -152,6 +152,7 @@ export class RaceFx {
         const sev = Math.min(1, e.impact / 22);
         const x = e.x ?? k.x, y = e.y ?? k.y;
         this.cone(x, y, Math.atan2(e.ny || 0, e.nx || 0), 2.2, [C.white, C.gold, C.flame], 6 + sev * 16, 8 + sev * 10, { life: 0.35, size: 0.4, vz: 3, g: 18 });
+        this.cone(x, y, Math.atan2(e.ny || 0, e.nx || 0), 2.6, [C.white, C.gold], 4 + sev * 10, 12 + sev * 12, { life: 0.25, shape: 'line', w: 0.22, drag: 0.88 });
         if (sev > 0.35) { this.burst(x, y, [C.smoke, C.grey], 4 + sev * 6, 3, { life: 0.6, size: 0.9 }); this.ring(x, y, C.white, 0.4, 1.5 + sev * 3, 0.2, 0.3); }
         k.squashT = 0.18 + sev * 0.12;
         if (e.impact > 7) this.shake(k, 110 + e.impact * 7, Math.min(0.014, e.impact * 0.0006));
@@ -159,7 +160,8 @@ export class RaceFx {
       case 'kartBump': {
         const sev = Math.min(1, e.impact / 18);
         const x = e.x ?? (k.x + e.k2.x) / 2, y = e.y ?? (k.y + e.k2.y) / 2;
-        this.burst(x, y, [C.white, C.gold, C.flame], 5 + sev * 14, 6 + sev * 10, { life: 0.3, size: 0.4, vz: 3, g: 18 });
+        this.burst(x, y, [C.white, C.gold, C.flame], 5 + sev * 14, 6 + sev * 10, { life: 0.3, size: 0.5, vz: 3, g: 18 });
+        this.burst(x, y, [C.white, C.gold], 3 + sev * 8, 12 + sev * 10, { life: 0.22, shape: 'line', w: 0.2, drag: 0.88 });
         if (sev > 0.4) this.ring(x, y, C.white, 0.3, 1 + sev * 2.5, 0.18, 0.3);
         k.squashT = e.k2.squashT = 0.15 + sev * 0.12;
         if (e.impact > 5) { this.shake(k, 90 + sev * 120, 0.002 + sev * 0.006); this.shake(e.k2, 90 + sev * 120, 0.002 + sev * 0.006); }

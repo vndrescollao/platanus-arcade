@@ -329,7 +329,7 @@ export class RaceScene extends Phaser.Scene {
       if (k.fallT > 0) { scale *= clamp(k.fallT, 0.2, 1); alpha = clamp(k.fallT * 1.5, 0, 1); }
       if (k.invulnT > 0 && k.spinT <= 0 && Math.floor(t * 16) % 2 === 0) alpha *= 0.45;
       s.body.setPosition(k.x, k.y).setRotation(rot).setScale(scale).setAlpha(alpha);
-      if (k.hitFlash > 0) s.body.setTintFill(0xffffff); else if (k.superT > 0) s.body.setTint(Math.floor(t * 12) % 2 ? 0x9ff8ff : 0xffffff); else s.body.clearTint();
+      if (k.hitFlash > 0) s.body.setTint(Math.floor(t * 30) % 2 ? 0xffb0a0 : 0xffffff); else if (k.superT > 0) s.body.setTint(Math.floor(t * 12) % 2 ? 0x9ff8ff : 0xffffff); else s.body.clearTint();
       s.shadow.setPosition(k.x + k.z * 0.25, k.y + k.z * 0.25).setRotation(k.h)
         .setScale((k.P.len * PXM / 16) * S * (1 + 0.15) / (1 + k.z * 0.05), (k.P.wid * PXM / 8) * S * 1.3 / (1 + k.z * 0.05))
         .setAlpha(k.fallT > 0 ? 0 : 0.35);
