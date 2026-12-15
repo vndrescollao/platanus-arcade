@@ -199,7 +199,7 @@ export function drawFeatureVis(ctx, f) {
     case 'railway':
       drawShape(ctx, f, MC.ballast);
       break;
-    case 'pier':
+    case 'pier': case 'boardwalk':
       drawShape(ctx, f, MC.dirt1);
       break;
     case 'dirt':
@@ -268,13 +268,21 @@ class PixelPainter {
   ellipse(cx, cy, rx, ry, fn) {
     const X0 = this.X(cx - rx), X1 = this.X(cx + rx), Y0 = this.Y(cy - ry), Y1 = this.Y(cy + ry);
     const pcx = (cx - this.ox) * PXM, pcy = (cy - this.oy) * PXM, prx = rx * PXM, pry = ry * PXM;
+    // Tramos horizontales del mismo color en un solo fillRect (las elipses grandes, como el estadio, son miles de píxeles).
+    const c = this.c, xa = Math.max(X0, -2), xb = Math.min(X1, CHUNK * PXM + 2);
     for (let y = Math.max(Y0, -2); y <= Math.min(Y1, CHUNK * PXM + 2); y++) {
-      for (let x = Math.max(X0, -2); x <= Math.min(X1, CHUNK * PXM + 2); x++) {
-        const nx = (x + 0.5 - pcx) / prx, ny = (y + 0.5 - pcy) / pry;
-        const d = nx * nx + ny * ny;
-        if (d > 1) continue;
-        const col = fn(nx, ny, Math.sqrt(d), x, y);
-        if (col) { this.c.fillStyle = col; this.c.fillRect(x, y, 1, 1); }
+      const ny = (y + 0.5 - pcy) / pry;
+      let run = null, rx0 = 0;
+      for (let x = xa; x <= xb + 1; x++) {
+        let col = null;
+        if (x <= xb) {
+          const nx = (x + 0.5 - pcx) / prx, d = nx * nx + ny * ny;
+          if (d <= 1) col = fn(nx, ny, Math.sqrt(d), x, y) || null;
+        }
+        if (col !== run) {
+          if (run) { c.fillStyle = run; c.fillRect(rx0, y, x - rx0, 1); }
+          run = col; rx0 = x;
+        }
       }
     }
   }
@@ -565,6 +573,73 @@ function drawPier(P, f) {
   for (const yy of [f.y0, f.y1 - 0.5]) { P.rect(f.x0 - 0.5, yy, f.x0, yy + 0.5, '#3a2818'); P.rect(f.x1, yy, f.x1 + 0.5, yy + 0.5, '#3a2818'); }
 }
 
+// Muelle manejable: tablones de madera perpendiculares al paso, con pilotes en los bordes.
+function drawBoardwalk(P, f) {
+  const horiz = f.x1 - f.x0 > f.y1 - f.y0;
+  P.rect(f.x0, f.y0, f.x1, f.y1, '#5a3e26');
+  if (horiz) {
+    for (let x = f.x0; x < f.x1; x += 0.67) P.rect(x, f.y0 + U, x + U * 3, f.y1 - U, (Math.floor(x * 3) % 2) ? '#c8965a' : '#b4844c');
+    for (let x = f.x0; x < f.x1; x += 6) { P.rect(x, f.y0 - 0.5, x + 0.5, f.y0, '#3a2818'); P.rect(x, f.y1, x + 0.5, f.y1 + 0.5, '#3a2818'); }
+    P.rect(f.x0, f.y0, f.x1, f.y0 + U, '#e8c088');
+  } else {
+    for (let y = f.y0; y < f.y1; y += 0.67) P.rect(f.x0 + U, y, f.x1 - U, y + U * 3, (Math.floor(y * 3) % 2) ? '#c8965a' : '#b4844c');
+    for (let y = f.y0; y < f.y1; y += 6) { P.rect(f.x0 - 0.5, y, f.x0, y + 0.5, '#3a2818'); P.rect(f.x1, y, f.x1 + 0.5, y + 0.5, '#3a2818'); }
+    P.rect(f.x0, f.y0, f.x0 + U, f.y1, '#e8c088');
+  }
+}
+
+// Cancha de fútbol (pasto cortado a franjas) o de básquetbol (cemento), con líneas blancas.
+function drawField(P, f) {
+  const x0 = f.x - f.w / 2, y0 = f.y - f.h / 2, x1 = f.x + f.w / 2, y1 = f.y + f.h / 2;
+  const foot = f.d === 'field';
+  if (foot) for (let x = x0; x < x1; x += 4) P.rect(x, y0, Math.min(x1, x + 4), y1, Math.floor((x - x0) / 4) % 2 ? MC.mow : MC.mow1);
+  else { P.rect(x0, y0, x1, y1, '#d0603e'); P.rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, '#3f7fbf'); }
+  const W = '#f4f2e6', L = 2 * U;
+  const lx0 = x0 + 1, ly0 = y0 + 1, lx1 = x1 - 1, ly1 = y1 - 1;
+  P.rect(lx0, ly0, lx1, ly0 + L, W); P.rect(lx0, ly1 - L, lx1, ly1, W); P.rect(lx0, ly0, lx0 + L, ly1, W); P.rect(lx1 - L, ly0, lx1, ly1, W);
+  P.rect(f.x - U, ly0, f.x + U, ly1, W);
+  const r = foot ? 5 : 2.4;
+  P.ellipse(f.x, f.y, r, r, (nx, ny, d) => (d > 0.82 ? W : null));
+  const bw = foot ? 7 : 3.4, bd = foot ? 9 : 4.8;
+  for (const [ex, s] of [[lx0, 1], [lx1, -1]]) {
+    const a = s > 0 ? ex : ex - bd, b = s > 0 ? ex + bd : ex;
+    P.rect(a, f.y - bw, b, f.y - bw + L, W); P.rect(a, f.y + bw - L, b, f.y + bw, W);
+    P.rect(s > 0 ? b - L : a, f.y - bw, s > 0 ? b : a + L, f.y + bw, W);
+    if (foot) { P.rect(s > 0 ? ex - 1.2 : ex, f.y - 2.6, s > 0 ? ex : ex + 1.2, f.y + 2.6, '#e8e8e8'); }
+    else P.ellipse(s > 0 ? ex + 1.4 : ex - 1.4, f.y, 0.5, 0.5, () => '#ff8a2a');
+  }
+}
+
+// Quitasol de playa a gajos, con toalla al lado y sombra suave.
+function drawUmbrella(P, f) {
+  const r = f.r || 1.5, c = typeof f.c === 'number' ? ['#ff6ec7', '#ff4a4a', '#3cc8f0', '#ffd84a', '#7cf07a'][f.c % 5] : f.c || '#ff6ec7', a = (f.v || 0) * 0.7;
+  const tw = ['#3cc8f0', '#ffd84a', '#7cf07a', '#ff9a3c'][(f.v || 0) % 4];
+  const tx = f.x + r * 0.9, ty = f.y + r * 0.4;
+  P.rect(tx, ty, tx + 1, ty + 2, tw);
+  for (let y = ty; y < ty + 2; y += 0.67) P.rect(tx, y, tx + 1, y + U, '#ffffff');
+  P.ellipse(f.x + 0.6, f.y + 0.6, r, r * 0.8, () => '#c9a464');
+  P.ellipse(f.x, f.y, r, r, (nx, ny, d) => {
+    if (d > 0.88) return '#3a2a2a';
+    if (d < 0.14) return '#f6f1e0';
+    const seg = Math.floor((Math.atan2(ny, nx) + Math.PI + a) / (Math.PI / 4)) % 2;
+    const base = seg ? c : '#f6f1e0';
+    return (nx + ny < -0.5 && d > 0.5) ? lighten(base) : base;
+  });
+}
+function lighten(hex) {
+  if (hex[0] !== '#') return hex;
+  const n = parseInt(hex.slice(1), 16), m = (v) => Math.min(255, v + 28);
+  return '#' + [m(n >> 16), m((n >> 8) & 255), m(n & 255)].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+function drawPlayground(P, f) {
+  P.ellipse(f.x, f.y, 10, 8, (nx, ny, d) => (d > 0.93 ? '#8a6a3a' : '#e8cf96'));
+  P.rect(f.x - 6, f.y - 3, f.x - 1, f.y - 2, '#e2483a'); P.rect(f.x - 6, f.y - 3.4, f.x - 5.4, f.y - 1.6, '#3a3a40'); P.rect(f.x - 1.6, f.y - 3.4, f.x - 1, f.y - 1.6, '#3a3a40');
+  P.rect(f.x + 2, f.y - 5, f.x + 3.2, f.y + 1, '#2f86e8'); P.rect(f.x + 1.6, f.y - 5.6, f.x + 3.6, f.y - 4.6, '#ffd040');
+  P.ellipse(f.x + 1, f.y + 4, 2, 2, (nx, ny, d) => (d > 0.7 ? '#2a2a2a' : ((nx > 0) !== (ny > 0) ? '#ff6ec7' : '#7cf07a')));
+  P.ellipse(f.x - 4, f.y + 3.4, 1.6, 1.6, (nx, ny, d) => (d > 0.75 ? '#5a3e26' : '#e2c878'));
+}
+
 function drawZebra(P, f) {
   const half = f.len / 2 - 1;
   if (f.dir === 'v') { for (let x = -half; x < half; x += 1.2) P.rect(f.x + x, f.y - 1.4, f.x + x + 0.6, f.y + 1.4, '#e8e6d8'); }
@@ -663,7 +738,7 @@ const TIRE = (() => {
 })();
 const NB12 = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const LOW = new Set(['walk', 'lagoon', 'sandbar', 'lawn', 'ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'dirt']);
+const LOW = new Set(['walk', 'lagoon', 'sandbar', 'lawn', 'ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'boardwalk', 'dirt']);
 
 export class ChunkRenderer {
   constructor(scene, world, track, layerDepth = 0) {
@@ -781,7 +856,7 @@ export class ChunkRenderer {
       if (f.type === 'building' || f.type === 'bldg' || f.type === 'tree' || f.type === 'tower' || f.type === 'fountain' || f.type === 'basin' || f.type === 'rail') {
         shadowOf(sctx, f);
         high.push(f);
-      } else if (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier') high.push(f);
+      } else if (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier' || f.type === 'boardwalk') high.push(f);
     }
     for (const sp of this.track.specials) {
       if (Math.abs(sp.x - (x0 + CHUNK / 2)) < CHUNK && Math.abs(sp.y - (y0 + CHUNK / 2)) < CHUNK) drawSpecial(ctx, sp);
@@ -806,7 +881,7 @@ export class ChunkRenderer {
     lap('s3'); yield; t0 = performance.now();
     // Capa alta en píxeles enteros: vías, edificios, hitos, árboles (de norte a sur, para que se solapen bien).
     const P = new PixelPainter(ctx, x0, y0);
-    const order = (f) => (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier' ? 0 : f.type === 'deco' && (f.d === 'zebra' || f.d === 'flowers') ? 1 : f.type === 'deco' && (f.d === 'car' || f.d === 'reed' || f.d === 'boat' || f.d === 'lily') ? 2 : f.type === 'building' || f.type === 'bldg' ? 3 : f.type === 'rail' ? 4 : 5);
+    const order = (f) => (f.type === 'raildeck' || f.type === 'railway' || f.type === 'pier' || f.type === 'boardwalk' ? 0 : f.type === 'deco' && (f.d === 'zebra' || f.d === 'flowers' || f.d === 'field' || f.d === 'court' || f.d === 'playground') ? 1 : f.type === 'deco' && f.d === 'umbrella' ? 2 : f.type === 'deco' && (f.d === 'car' || f.d === 'reed' || f.d === 'boat' || f.d === 'lily') ? 2 : f.type === 'building' || f.type === 'bldg' ? 3 : f.type === 'rail' ? 4 : 5);
     high.sort((a, b) => order(a) - order(b) || ((a.y ?? a.bb[1]) - (b.y ?? b.bb[1])));
     // Celdas tapadas por edificios: donde la pista pasa por debajo (la Galería), se restituye el suelo.
     const bmask = new Uint8Array(CHUNK * CHUNK);
@@ -888,12 +963,16 @@ export class ChunkRenderer {
         else if (f.d === 'flowers') P.img(flowerbed(Math.round(f.w * PXM), Math.round(f.h * PXM), f.seed || 0, f.round !== false), f.x, f.y);
         else if (f.d === 'zebra') drawZebra(P, f);
         else if (f.d === 'arch') drawArchLintel(P, f);
+        else if (f.d === 'field' || f.d === 'court') drawField(P, f);
+        else if (f.d === 'playground') drawPlayground(P, f);
+        else if (f.d === 'umbrella') drawUmbrella(P, f);
         break;
       case 'tower': drawTower(P, f); break;
       case 'fountain': case 'basin': drawFountain(P, f); break;
       case 'raildeck': drawRaildeck(P, f); break;
       case 'railway': drawRailway(P, f); break;
       case 'pier': drawPier(P, f); break;
+      case 'boardwalk': drawBoardwalk(P, f); break;
       case 'rail': {
         // baranda: pilares y pasamanos
         const [a, b] = f.pts;
