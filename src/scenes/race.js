@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { W, H, PXM, FIXED_DT, DIFFICULTIES } from '../config.js';
 import { game } from '../state.js';
 import { inputs } from '../input.js';
-import { CHARACTERS } from '../data/characters.js';
+import { CHARACTERS, CORE_CAST } from '../data/characters.js';
 import { defaultBuild } from '../data/vehicles.js';
 import { circuitById } from '../data/circuits.js';
 import { Track } from '../world/track.js';
@@ -42,7 +42,18 @@ export class RaceScene extends Phaser.Scene {
     // 8 corredores: humanos al fondo de la grilla, el resto IA.
     const human = game.sel.slice(0, nH).map((s, i) => ({ charId: s.charId, build: s.build, human: true, playerIndex: i }));
     const used = new Set(human.map((h) => h.charId));
-    let ai = CHARACTERS.filter((c) => !used.has(c.id)).map((c) => ({ charId: c.id, build: defaultBuild(c.id), human: false }));
+    // Rivales: Andrés, Konstanza y Poker siempre corren; el resto se sortea del elenco.
+    // En una copa el grupo se fija en la primera carrera para que la tabla tenga sentido.
+    let ids = game.cup && game.cup.rivals ? game.cup.rivals.filter((id) => !used.has(id)) : null;
+    if (!ids) {
+      const pool = CHARACTERS.map((c) => c.id).filter((id) => !used.has(id));
+      const core = pool.filter((id) => CORE_CAST.includes(id));
+      const rest = pool.filter((id) => !CORE_CAST.includes(id));
+      if (!game.test) for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+      ids = [...core, ...rest].slice(0, 8 - nH);
+      if (game.cup) game.cup.rivals = ids;
+    }
+    let ai = ids.map((id) => ({ charId: id, build: defaultBuild(id), human: false }));
     if (game.cup && game.cup.index > 0) {
       const pts = game.cup.points;
       ai.sort((a, b) => (pts[b.charId] || 0) - (pts[a.charId] || 0));

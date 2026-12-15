@@ -165,77 +165,7 @@ function portraitPoker() {
   return px;
 }
 
-function portraitCaracol() {
-  const px = new PX(32, 32);
-  px.ellipse(19, 15, 10, 10, P.or1);
-  bevel(px, P.or1, P.or2, P.or0);
-  // espiral
-  let a = 0;
-  for (let i = 0; i < 60; i++) { a += 0.28; const r = 8.5 * (1 - i / 64); px.set(Math.round(19 + Math.cos(a) * r), Math.round(15 + Math.sin(a) * r), P.lime2); }
-  px.ellipse(11, 24, 10, 5, P.grn2);
-  bevel(px, P.grn2, null, P.grn1);
-  px.rect(7, 12, 1, 9, P.grn2); px.rect(12, 11, 1, 10, P.grn2);
-  px.ellipse(7.5, 11, 2.5, 2.5, P.W); px.ellipse(12.5, 10, 2.5, 2.5, P.W);
-  px.set(8, 11, P.k); px.set(13, 10, P.k);
-  px.rect(4, 25, 4, 1, P.k); px.set(8, 26, P.k);
-  px.outline(P.k);
-  return px;
-}
-
-function portraitLobo() {
-  const px = new PX(32, 32);
-  px.ellipse(16, 31, 13, 7, P.l);
-  px.ellipse(16, 15, 10, 11, P.l);
-  bevel(px, P.l, P.L, P.m);
-  px.ellipse(16, 20, 6, 4, P.L);
-  px.rect(10, 13, 3, 3, P.k); px.set(10, 13, P.W); px.rect(19, 13, 3, 3, P.k); px.set(19, 13, P.W);
-  px.rect(15, 17, 3, 2, P.k);
-  for (const [x0, y0, x1, y1] of [[13, 20, 8, 19], [13, 21, 8, 22], [19, 20, 24, 19], [19, 21, 24, 22]]) px.line(x0, y0, x1, y1, P.W);
-  px.rect(9, 4, 14, 2, P.cyan1); px.rect(11, 3, 10, 1, P.cyan2); // gorro
-  px.outline(P.k);
-  return px;
-}
-
-function portraitGaviota() {
-  const px = new PX(32, 32);
-  px.ellipse(16, 30, 14, 6, P.l);
-  bevel(px, P.l, P.L, P.m);
-  px.ellipse(15, 15, 9, 10, P.W);
-  bevel(px, P.W, null, P.L);
-  px.tpl(19, 16, ['yyyyyy..', '.yyyyyyy', '..yyyr..'], { y: P.or2, r: P.red1 });
-  px.rect(11, 12, 2, 2, P.k); px.rect(18, 12, 2, 2, P.k);
-  px.rect(8, 5, 14, 2, P.or1); // visera
-  px.outline(P.k);
-  return px;
-}
-
-function portraitRobot() {
-  const px = new PX(32, 32);
-  px.tpl(11, 1, ['....oo....', '...oooo...', '..oooooo..'], { o: P.or1 });
-  px.rect(7, 4, 18, 22, P.L);
-  bevel(px, P.L, P.W, P.l);
-  px.rect(9, 27, 14, 5, P.m);
-  px.ellipse(16, 13, 6, 6, P.W);
-  for (let i = 0; i < 24; i++) { const t = (i / 24) * Math.PI * 2; px.set(Math.round(16 + Math.cos(t) * 6 - 0.5), Math.round(13 + Math.sin(t) * 6 - 0.5), P.pink1); }
-  px.line(16, 13, 16, 9, P.k); px.line(16, 13, 19, 14, P.k);
-  px.rect(10, 21, 12, 2, P.k); px.set(11, 21, P.lime2); px.set(14, 21, P.lime2); px.set(17, 21, P.lime2); px.set(20, 21, P.lime2);
-  px.outline(P.k);
-  return px;
-}
-
-function portraitJibia() {
-  const px = new PX(32, 32);
-  for (let k = 0; k < 6; k++) { const x = 7 + k * 3.6; px.rect(Math.round(x), 22, 2, 9 - (k % 2) * 2, P.pink1); }
-  px.ellipse(16, 13, 9, 11, P.pink2);
-  bevel(px, P.pink2, P.W, P.pink1);
-  px.tpl(9, 0, ['....pppp....', '..pppppppp..', 'pppppppppppp'], { p: P.pink1 });
-  px.ellipse(12, 15, 2.5, 2.5, P.W); px.ellipse(20, 15, 2.5, 2.5, P.W);
-  px.rect(12, 15, 2, 2, P.k); px.rect(20, 15, 2, 2, P.k);
-  px.outline(P.k);
-  return px;
-}
-
-const PORTRAITS = { andres: portraitAndres, konstanza: portraitKonstanza, poker: portraitPoker, caracol: portraitCaracol, lobo: portraitLobo, gabi: portraitGaviota, campanil: portraitRobot, jibia: portraitJibia };
+const PORTRAITS = { andres: portraitAndres, konstanza: portraitKonstanza, poker: portraitPoker };
 export function portraitPX(id) { return (PORTRAITS[id] || portraitAndres)(); }
 
 // ======================= CABEZAS VISTAS DESDE ARRIBA (mirando a +x) =======================
@@ -243,11 +173,16 @@ const HEADS = {
   andres: { rows: ['.hhh.', 'hHhhs', 'hhhhs', 'hHhhs', '.hhh.'], pal: { h: P.hair0, H: P.hair2, s: P.skin2 } },
   konstanza: { rows: ['..hhh.', 'hhhhgs', 'hhHhhs', 'hhhhgs', '.phhh.'], pal: { h: P.hair0, H: P.hair2, s: P.skin2, g: P.gold, p: P.pink2 } },
   poker: { rows: ['.e....', 'effff.', '.fFffn', 'effff.', '.e....'], pal: { f: P.fur1, F: P.fur3, e: P.fur0, n: P.k } },
-  caracol: { rows: ['.ooo..', 'oyooGG', 'oooo.G', 'oooGG.', '.ooo..'], pal: { o: P.or1, y: P.lime2, G: P.grn2 } },
-  lobo: { rows: ['.lll.', 'lLlll', 'lllLk', 'lLlll', '.lll.'], pal: { l: P.l, L: P.L, k: P.k } },
-  gabi: { rows: ['.www..', 'wwwwyy', 'wWwwy.', '.www..'], pal: { w: P.W, W: P.L, y: P.or2 } },
-  campanil: { rows: ['LLLLL', 'LWWWL', 'LWpWL', 'LWWWL', 'LLLLL'], pal: { L: P.L, W: P.W, p: P.pink1 } },
-  jibia: { rows: ['p.pp..', '.pppp.', 'ppPppp', '.pppp.', 'p.pp..'], pal: { p: P.pink1, P: P.pink2 } },
+  pincoya: { rows: ['.hhh..', 'hhHhhs', 'hhhchs', 'hHhhhs', '.hhh..'], pal: { h: '#e0a032', H: '#f7cc5c', s: '#f6c9ac', c: '#ff8a6a' } },
+  camahueto: { rows: ['.e....', 'ffFff.', 'fyffpp', 'ffFff.', '.e....'], pal: { f: '#e6aa70', F: '#fff0dc', e: '#b87a46', y: '#ffd86b', p: '#ffb0bc' } },
+  trentren: { rows: ['.ggg..', 'gGgggg', 'gggggy', 'gGgggg', '.ggg..'], pal: { g: '#52c46a', G: '#96e88a', y: '#fff2bc' } },
+  alicia: { rows: ['.hhh..', 'kkhhhs', 'hhHhhs', 'kkhhhs', '.hhh..'], pal: { h: '#e6c068', H: '#f6dc96', s: '#f6c9ac', k: '#2a2030' } },
+  cheshire: { rows: ['e.....', 'ffSff.', 'fSfffw', 'ffSff.', 'e.....'], pal: { f: '#e89a3e', S: '#b8682a', e: '#a8601e', w: '#fff0d8' } },
+  holmes: { rows: ['.ttt..', 'tTtTtv', 'tttttv', 'tTtTtv', '.ttt..'], pal: { t: '#8a7458', T: '#5a4a38', v: '#c8b48c' } },
+  dracula: { rows: ['.hhh..', 'hhHhhs', 'hhhhhs', 'hhHhhs', '.hhh..'], pal: { h: '#a8a4c0', H: '#dcdaea', s: '#f4dde4' } },
+  pinocho: { rows: ['.bbb...', 'bBbbbs.', 'bbbbbsn', 'bBbbbs.', '.bbb...'], pal: { b: '#f4d29a', B: '#fff0c8', s: '#eab478', n: '#c88a4a' } },
+  robin: { rows: ['ggg...', 'ggGggr', 'gggggs', 'ggGggs', '.ggg..'], pal: { g: '#4aa03a', G: '#7ad05a', s: '#e2a784', r: '#e2414a' } },
+  caperucita: { rows: ['.rrr..', 'rrRrrs', 'rrrrrs', 'rrRrrs', '.rrr..'], pal: { r: '#e0384a', R: '#ff6a72', s: '#eeb898' } },
 };
 export function headPX(id) {
   const h = HEADS[id] || HEADS.andres;

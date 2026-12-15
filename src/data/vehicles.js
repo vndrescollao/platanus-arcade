@@ -58,11 +58,16 @@ export function defaultBuild(charId) {
     andres: { body: 'tata', color: '#3a7bff', decal: 'stripes' },
     konstanza: { body: 'hatch', color: '#ff6ec7', decal: 'flowers' },
     poker: { body: 'kart', color: '#ffb02e', decal: 'stars' },
-    caracol: { body: 'pickup', color: '#2bd67b', decal: 'none' },
-    lobo: { body: 'sedan', color: '#5ef0ff', decal: 'stripes' },
-    gabi: { body: 'moto', color: '#f7ffd8', decal: 'checker' },
-    campanil: { body: 'micro', color: '#ffb02e', decal: 'stripes' },
-    jibia: { body: 'kart', color: '#c9a2ff', decal: 'flames' },
+    pincoya: { body: 'moto', color: '#5ef0ff', decal: 'stars' },
+    camahueto: { body: 'pickup', color: '#ffb02e', decal: 'none' },
+    trentren: { body: 'micro', color: '#2bd67b', decal: 'stripes' },
+    alicia: { body: 'hatch', color: '#ff5a4e', decal: 'checker' },
+    cheshire: { body: 'kart', color: '#e1ff00', decal: 'stripes' },
+    holmes: { body: 'tata', color: '#f7ffd8', decal: 'checker' },
+    dracula: { body: 'sedan', color: '#1d1d1d', decal: 'none' },
+    pinocho: { body: 'kart', color: '#3a7bff', decal: 'flowers' },
+    robin: { body: 'moto', color: '#2bd67b', decal: 'none' },
+    caperucita: { body: 'hatch', color: '#ff5a4e', decal: 'flowers' },
   };
   const p = presets[charId] || presets.andres;
   return { body: p.body, engine: 'bencina', wheels: 'calle', spoiler: 'bajo', glider: 'lona', color: p.color, decal: p.decal };
