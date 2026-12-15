@@ -1,7 +1,7 @@
 // HUD por jugador (posición, vuelta, tiempo, comodín, vida), minimapa, cuenta regresiva y pausa.
 import Phaser from 'phaser';
 import { W, H, PAL } from '../config.js';
-import { C, CSS, PLAYER, lacePanel, rosette, ribbon } from '../theme.js';
+import { C, CSS, PLAYER, lacePanel, rosette, ribbon, bigText } from '../theme.js';
 import { game } from '../state.js';
 import { inputs } from '../input.js';
 import { ITEMS, ITEM_IDS } from '../data/items.js';
@@ -48,8 +48,9 @@ export class HudScene extends Phaser.Scene {
       v.kmh = txt(this, spx + 48, H - 17, 'KM/H', C.ink, 1, 0, 0.5);
       v.msgBg = this.add.image(vx + vw / 2, 100, 'dot').setVisible(false);
       v.msg = txt(this, vx + vw / 2, 112, '', C.white, 2, 0.5, 0.5);
-      v.bigSh = txt(this, vx + vw / 2 + 3, H / 2 - 37, '', C.berry, 7, 0.5, 0.5);
-      v.big = txt(this, vx + vw / 2, H / 2 - 40, '', C.rose, 7, 0.5, 0.5);
+      // Número grande (cuenta y puesto final) con las letras del logo, bajo la cinta de avisos.
+      v.big = this.add.image(vx + vw / 2, 156, 'th-logo').setScale(nH === 1 ? 3 : 2).setVisible(false);
+      v.bigScale = v.big.scaleX;
       v.msgT = 0;
       v.blots = [];
       for (let b = 0; b < 9; b++) v.blots.push({ x: vx + 30 + Math.random() * (vw - 60), y: 40 + Math.random() * (H - 80), r: 18 + Math.random() * 34 });
@@ -138,7 +139,11 @@ export class HudScene extends Phaser.Scene {
     v.msg.setDepth(1);
     v.msgT = dur;
   }
-  flashBig(v, s, color, dur) { setTxt(v.big, s).setTint(color); setTxt(v.bigSh, s); v.bigT = dur; }
+  flashBig(v, s, color, dur) {
+    v.big.setTexture(bigText(this, s)).setVisible(true).setScale(v.bigScale * 1.4);
+    this.tweens.add({ targets: v.big, scale: v.bigScale, duration: 160, ease: 'Back.Out' });
+    v.bigT = dur;
+  }
 
   update(time, deltaMs) {
     const dt = deltaMs / 1000;
@@ -149,7 +154,7 @@ export class HudScene extends Phaser.Scene {
       const cup = game.cup;
       const intro = race.circuit.name + (cup ? '  ' + (cup.index + 1) + '/' + cup.order.length : '');
       for (const w of this.views) this.say(w, intro, PAL.white, 2.6);
-      this.tweens.add({ targets: this.cover, alpha: 0, duration: 250, onComplete: () => { this.cover.destroy(); this.cover = null; } });
+      this.tweens.add({ targets: this.cover, alpha: 0, duration: 150, onComplete: () => { this.cover.destroy(); this.cover = null; } });
     }
     const sim = race.sim;
 
@@ -230,7 +235,7 @@ export class HudScene extends Phaser.Scene {
       v.msg.setVisible(on); v.msgBg.setVisible(on); v.msgT = 0.2;
     } else if (v.msgT > 0) { v.msgT -= dt; v.msg.setVisible(true); v.msgBg.setVisible(true); }
     else { v.msg.setVisible(false); v.msgBg.setVisible(false); }
-    if (v.bigT > 0) { v.bigT -= dt; v.big.setVisible(true); v.bigSh.setVisible(true); } else { v.big.setVisible(false); v.bigSh.setVisible(false); }
+    if (v.bigT > 0) { v.bigT -= dt; if (v.bigT <= 0) v.big.setVisible(false); }
 
     // Tinta: manchas que tapan la vista
     if (k.inkT > 0) {
