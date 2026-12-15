@@ -59,6 +59,7 @@ export function buildTokio() {
   line('water', SUMIDA, RIO_W, 2, { river: true, name: 'RÍO SUMIDA' });
   // muelles de la costa (malecón de piedra) y parques junto al río
   rect('pave', 600, COAST - 8, WW, COAST, 3, { quay: true });
+  for (let x = 712; x < WW; x += 11) if (!B.nearRoad(x, COAST - 4, 1) || x > 2290) deco('tree', x, COAST - 4 + (D() - 0.5), { canopy: 2.6 + D() * 0.6, sp: D() < 0.6 ? 'sakura' : 'platano', r: 4, promenade: true });
   for (const [a, b] of [[60, 640], [700, 1060]]) { rect('park', 1872 - 64, a, 1906, b, 3, { sumidaPark: true }); rect('park', 1976, a, 2050, b, 3, { sumidaPark: true }); }
 
   // ---------- Calles ----------
@@ -167,13 +168,44 @@ export function buildTokio() {
   rect('building', 1600, 396, 1612, 412, 4, { h: 8, style: 'gatePost' }); rect('building', 1628, 396, 1640, 412, 4, { h: 8, style: 'gatePost' });
   deco('gate', 1620, 404, { w: 44, h: 16, r: 24, name: 'HOZOMON', two: true });
   rect('building', 1490, 250, 1600, 340, 4, { h: 18, style: 'hall', name: 'TEMPLO' });
-  rect('building', 1676, 300, 1704, 328, 4, { h: 30, style: 'pagoda', name: 'PAGODA' });
+  rect('building', 1664, 276, 1704, 316, 4, { h: 30, style: 'pagoda', name: 'PAGODA' });
   for (let y = 420; y < 600; y += 6) for (const x of [1609.5, 1630.5]) if (G() < 0.94) rect('building', x - 4, y, x + 4, y + 5, 4, { h: 3, style: 'stall', tone: Math.floor(D() * 6) });
   deco('incense', 1560, 368, { r: 4 });
   // Jardines del templo a ambos lados: laguna con puente rojo, cerezos, pinos, linternas de piedra,
   // santuarios pequeños, bancas y senderos de grava.
-  rect('park', 1478, 352, 1596, 600, 4, { templeGarden: true });
-  rect('park', 1646, 352, 1738, 600, 4, { templeGarden: true });
+  rect('park', 1476, 352, 1596, 606, 4, { templeGarden: true });
+  rect('park', 1646, 352, 1740, 606, 4, { templeGarden: true });
+  // Muro del recinto con techito de tejas (aberturas en las dos entradas de la calle de tiendas)
+  for (const [x0, y0, x1, y1] of [[1470, 220, 1612, 224], [1628, 220, 1745, 224], [1470, 224, 1474, 630], [1741, 224, 1745, 630], [1474, 626, 1598, 630], [1642, 626, 1741, 630]]) rect('building', x0, y0, x1, y1, 4, { h: 3, style: 'wall' });
+  for (let x = 1484; x < 1738; x += 9) if (x < 1592 || x > 1648) deco('tree', x, 621, { canopy: 3 + D() * 0.8, sp: D() < 0.8 ? 'sakura' : 'pine', r: 5, v: Math.floor(D() * 4) });
+  // vereda de Kaminarimon-dori: árboles, máquinas y bicicletas
+  for (let x = 1262; x < 1876; x += 8) {
+    if (Math.abs(x - 1450) < 10 || Math.abs(x - 1620) < 26 || Math.abs(x - 1760) < 9) continue;
+    const k = D();
+    if (k < 0.55) deco('tree', x, 636, { canopy: 2.2 + D() * 0.4, sp: D() < 0.7 ? 'sakura' : 'platano', r: 3 });
+    else if (k < 0.75) deco('vending', x, 637, { c: Math.floor(D() * 4), r: 2 });
+    else if (k < 0.9) deco('bikes', x, 637, { r: 3 });
+  }
+  // Patio de grava: sendero de piedra al salón, campanario, santuarios, cerezos y linternas a lo largo del muro
+  rect('plaza', 1530, 340, 1600, 352, 4, { stonePath: true });
+  rect('plaza', 1600, 345, 1640, 395, 4, { stonePath: true });
+  rect('building', 1490, 232, 1506, 246, 5, { h: 5, style: 'shrine' });
+  rect('building', 1652, 236, 1672, 256, 5, { h: 7, style: 'bell' });
+  rect('building', 1712, 236, 1734, 256, 5, { h: 5, style: 'shrine' });
+  rect('building', 1712, 300, 1734, 322, 5, { h: 5, style: 'shrine' });
+  for (let x = 1482; x < 1736; x += 9) {
+    if (x > 1596 && x < 1646) continue;
+    deco('tree', x, 613 + (D() - 0.5) * 2, { canopy: 3 + D(), sp: 'sakura', r: 5, v: Math.floor(D() * 4) });
+  }
+  for (let y = 232; y < 600; y += 10) { if (y > 250 && y < 345) continue; deco('tree', 1479, y, { canopy: 2.6 + D() * 0.6, sp: D() < 0.7 ? 'sakura' : 'pine', r: 4 }); deco('tree', 1737, y, { canopy: 2.6 + D() * 0.6, sp: D() < 0.7 ? 'sakura' : 'pine', r: 4 }); }
+  for (let x = 1518; x < 1600; x += 10) deco('tree', x, 232, { canopy: 2.8 + D() * 0.6, sp: 'sakura', r: 4 });
+  for (let k = 0; k < 40; k++) {
+    const x = 1648 + D() * 88, y = 262 + D() * 86;
+    if ((x > 1658 && x < 1710 && y > 270 && y < 322) || (x > 1706 && y > 294 && y < 328) || (x > 1646 && x < 1678 && y < 262)) continue;
+    deco('tree', x, y, { canopy: 2.4 + D() * 1.2, sp: D() < 0.6 ? 'sakura' : 'pine', r: 4 });
+  }
+  for (let y = 270; y < 340; y += 12) { deco('stoneLantern', 1604, y, { r: 2 }); deco('stoneLantern', 1636, y, { r: 2 }); }
+  for (const [x, y] of [[1690, 280], [1660, 330], [1700, 345], [1625, 240], [1560, 345]]) deco('stoneLantern', x, y, { r: 2 });
   poly('water', ellipse(1530, 470, 30, 22, 20), 5, { river: true, pond: true });
   poly('water', ellipse(1700, 500, 22, 30, 20), 5, { river: true, pond: true });
   rect('building', 1490, 560, 1520, 586, 5, { h: 6, style: 'shrine' });
@@ -194,10 +226,19 @@ export function buildTokio() {
   deco('redBridge', 1700, 500, { w: 12, r: 10, vert: true });
   // Casas bajas de madera con techo de tejas y tiendas
   const axs = [1260, 1450, 1620, 1760, 1880], ays = [120, 200, 420, 650, 860, 960];
+  const hwX = (x) => (x === 1620 ? 4.5 : x === 1260 ? 0 : (ANS.find((a) => a[0] === x) || [0, 14])[1] / 2);
+  const hwY = (y) => (y === 120 || y === 960 ? 0 : (AEW.find((a) => a[0] === y) || [0, 14])[1] / 2);
   for (let i = 0; i < axs.length - 1; i++) for (let j = 0; j < ays.length - 1; j++) {
-    const xa = axs[i] + 9, xb = axs[i + 1] - 9, ya = ays[j] + 9, yb = ays[j + 1] - 9;
+    const xa = axs[i] + hwX(axs[i]) + 3, xb = axs[i + 1] - hwX(axs[i + 1]) - 3, ya = ays[j] + hwY(ays[j]) + 3, yb = ays[j + 1] - hwY(ays[j + 1]) - 3;
     if (xb - xa < 14 || yb - ya < 14) continue;
     if (xb > 1470 && xa < 1745 && yb > 220 && ya < 630) continue; // templo
+    if (xa > 1765) { // parque junto al río: cerezos, pinos, macizos de flores y bancas
+      rect('park', xa - 2, ya - 2, xb + 2, yb + 2, 3, { sumidaPark: true });
+      const nT = Math.floor(((xb - xa) * (yb - ya)) / 70);
+      for (let k = 0; k < nT; k++) { const x = xa + 2 + D() * (xb - xa - 4), y = ya + 2 + D() * (yb - ya - 4); if (x > 1812 && x < 1868) continue; deco('tree', x, y, { canopy: 2.4 + D() * 1.6, sp: D() < 0.6 ? 'sakura' : D() < 0.5 ? 'pine' : 'platano', r: 5, v: Math.floor(D() * 4) }); }
+      for (let k = 0; k < 3; k++) deco('flowers', xa + 8 + D() * (xb - xa - 16), ya + 8 + D() * (yb - ya - 16), { w: 8 + D() * 8, h: 5 + D() * 4, seed: Math.floor(D() * 1000), r: 9 });
+      continue;
+    }
     rect('sidewalk', xa - 2, ya - 2, xb + 2, yb + 2, 3, { city: true });
     const n = Math.max(1, Math.round((xb - xa) / (11 + G() * 4)));
     const gx = (xb - xa) / n, rows = Math.max(1, Math.round((yb - ya) / 16));
@@ -219,29 +260,37 @@ export function buildTokio() {
 
   // ---------- Costanera y Odaiba ----------
   // bodegas y edificios del puerto al norte de la costanera
-  for (let x = 1060; x < 2300; x += 46) if (!B.rectNearRoad(x, 960, x + 38, 1044, 1.5)) {
-    rect('building', x, 960, x + 38, 1044, 3, { h: 14 + Math.floor(D() * 30), style: 'modern', tone: Math.floor(D() * 6) });
+  rect('building', 1462, 962, 1556, 1044, 3, { h: 30, style: 'expo', name: 'EXPO' });
+  for (let x = 1060; x < 2300; x += 46) if (!B.rectNearRoad(x, 960, x + 38, 1044, 1.5) && (x + 38 < 1456 || x > 1562)) {
+    const tw = D() < 0.45;
+    rect('building', x, 960, x + 38, 1044, 3, { h: (tw ? 30 : 14) + Math.floor(D() * 30), style: tw ? 'tower' : 'modern', tone: Math.floor(D() * 12), sign: Math.floor(D() * 8), seed: Math.floor(D() * 1e6) });
     if (!B.rectNearRoad(x + 38, 960, x + 46, 1044, 1.5)) for (let y = 966; y < 1040; y += 9) deco('tree', x + 42, y + D() * 2, { canopy: 2.4 + D() * 0.6, sp: D() < 0.5 ? 'sakura' : 'platano', r: 4 });
   }
   // Odaiba: rueda gigante, centro comercial, edificio de exposiciones, parque y playa
-  deco('wheel', 1830, 1450, { R: 30, r: 34 });
-  rect('building', 1740, 1370, 1940, 1420, 3, { h: 20, style: 'modern', tone: 2, name: 'CENTRO COMERCIAL' });
-  rect('building', 1740, 1490, 1800, 1540, 3, { h: 24, style: 'expo', name: 'EXPO' });
+  deco('wheel', 1772, 1462, { R: 30, r: 34 });
+  rect('building', 1740, 1370, 1940, 1420, 3, { h: 24, style: 'tower', tone: 1, sign: 3, seed: 77, name: 'CENTRO COMERCIAL' });
   rect('building', 1300, 1580, 1480, 1612, 3, { h: 18, style: 'modern', tone: 4 });
   rect('building', 1520, 1580, 1680, 1612, 3, { h: 22, style: 'modern', tone: 1 });
   rect('park', 1280, 1360, 1680, 1540, 4, { seaside: true });
   for (let k = 0; k < 120; k++) { const x = 1290 + D() * 380, y = 1368 + D() * 165; if (!B.nearRoad(x, y, 2.5)) deco('tree', x, y, { canopy: 2.8 + D() * 1.6, sp: D() < 0.45 ? 'sakura' : D() < 0.6 ? 'pine' : 'platano', r: 6 }); }
   for (let x = 1200; x < 1430; x += 9) { const y = 1306 + D() * 10; deco('umbrella', x, y, { c: Math.floor(D() * 6), r: 3 }); }
   // plaza y árboles alrededor de la rueda, el centro comercial y la expo
-  rect('plaza', 1790, 1430, 1880, 1490, 4, { pocket: true });
-  for (let k = 0; k < 160; k++) {
+  rect('plaza', 1732, 1428, 1812, 1500, 4, { pocket: true });
+  for (let k = 0; k < 320; k++) {
     const x = 1715 + D() * 280, y = 1300 + D() * 320;
     if (!pointInPoly(x, y, ODAIBA) || B.nearRoad(x, y, 3)) continue;
-    if ((x > 1735 && x < 1945 && y > 1365 && y < 1425) || (x > 1735 && x < 1805 && y > 1485 && y < 1545) || (x > 1786 && x < 1884 && y > 1415 && y < 1494)) continue;
+    if ((x > 1735 && x < 1945 && y > 1365 && y < 1425) || (x > 1728 && x < 1816 && y > 1424 && y < 1504)) continue;
     if (y > 1576 && x < 1690) continue;
     deco('tree', x, y, { canopy: 2.6 + D() * 1.6, sp: D() < 0.4 ? 'sakura' : D() < 0.6 ? 'palm' : 'platano', r: 6 });
   }
   for (const [x, y, w, h] of [[1820, 1500, 16, 6], [1860, 1440, 10, 8], [1960, 1460, 12, 10], [1900, 1560, 18, 8], [1760, 1600, 14, 6]]) deco('flowers', x, y, { w, h, seed: Math.floor(D() * 1000), r: Math.max(w, h) / 2 + 1 });
+  // parque costero alrededor del rulo de la costanera
+  rect('park', 790, 1010, 1040, 1052, 3, { pocketPark: true });
+  for (let k = 0; k < 140; k++) {
+    const x = 794 + D() * 242, y = 1012 + D() * 38;
+    if (B.nearRoad(x, y, 2.5) || (x > 908 && x < 994 && y > 1002)) continue;
+    deco('tree', x, y, { canopy: 2.4 + D() * 1.4, sp: D() < 0.6 ? 'sakura' : D() < 0.5 ? 'pine' : 'platano', r: 5, v: Math.floor(D() * 4) });
+  }
   // dentro del rulo de la costanera: plaza con jardín
   rect('plaza', 912, 1006, 990, 1048, 4, { pocket: true });
   rect('park', 924, 1016, 966, 1042, 5, { pocketPark: true });
@@ -334,7 +383,7 @@ export function buildTokio() {
     ],
     trains: [{ pts: [[VIA, -120], [VIA, 1160]], period: 40, cars: 3, len: 20, color: 'yamanote' }],
     petals: [{ x0: 1800, y0: 60, x1: 2060, y1: 1060, n: 50 }, { x0: 1470, y0: 220, x1: 1750, y1: 640, n: 26 }, { x0: 1280, y0: 1360, x1: 1680, y1: 1540, n: 20 }],
-    wheel: { x: 1830, y: 1450, R: 30, period: 60 },
+    wheel: { x: 1772, y: 1462, R: 30, period: 60 },
   };
 
   const world = { w: WW, h: HH, features: B.F, roads: B.roads, life, ambient, seaDepth, Renderer: TokioRenderer };

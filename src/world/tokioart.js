@@ -83,7 +83,12 @@ function ground(ctx, f) {
       break;
     case 'plaza':
       if (f.garden) { drawShape(ctx, f, PAL.grassHi); border(ctx, f, PAL.stone1, U); break; }
-      if (f.temple) { drawShape(ctx, f, PAL.gravel); if (f.kind === 'rect') { checker(ctx, f, 1, PAL.gravel1); border(ctx, f, PAL.stone1, 3 * U); } break; }
+      if (f.temple) {
+        drawShape(ctx, f, PAL.gravel);
+        if (f.kind === 'rect') { ctx.fillStyle = PAL.gravel1; for (let y = Math.ceil(f.y0 / 1.5) * 1.5; y < f.y1; y += 1.5) ctx.fillRect(f.x0, y, f.x1 - f.x0, U); border(ctx, f, PAL.stone1, 3 * U); }
+        break;
+      }
+      if (f.stonePath) { drawShape(ctx, f, PAL.stone); if (f.kind === 'rect') { checker(ctx, f, 1.5, PAL.stone1); border(ctx, f, PAL.curb, U); } break; }
       drawShape(ctx, f, f.station ? PAL.pink : PAL.stone);
       if (f.kind === 'rect') { checker(ctx, f, 2, f.station ? PAL.pink1 : PAL.stone1); border(ctx, f, PAL.curb); }
       break;
@@ -348,7 +353,7 @@ function hall(P, f, X0, Y0, w, h) {
   const cx = X0 + Math.floor(w / 2);
   P.rect(cx - 10, fy + 3, 20, fh - 5, '#3a2a2a');
   for (let y = fy + 4; y < fy + fh - 2; y++) for (let x = cx - 6; x <= cx + 6; x++) if (Math.hypot((x - cx) / 6, (y - fy - fh / 2) / (fh / 2 - 2)) < 1) P.px(x, y, (y - fy) % 4 === 0 ? '#7a1a14' : '#ef3e2a');
-  tileRoof(P, X0, Y0, w, h - fh, '#4a5a8a', '#ffd23f');
+  tileRoof(P, X0, Y0, w, h - fh, '#5a74b8', '#ffd23f');
   // ornamentos dorados en los extremos de la cumbrera
   const rh = h - fh;
   for (const xx of [X0 + Math.floor(rh / 2), X0 + w - Math.floor(rh / 2) - 3]) P.rect(xx, Y0 + Math.floor(rh / 2) - 1, 3, 3, '#ffd23f');
@@ -372,6 +377,20 @@ function shrine(P, f, X0, Y0, w, h) {
   P.rect(X0 + Math.floor(w / 2) - 3, fy + 1, 6, fh - 1, '#ffd23f');
   tileRoof(P, X0, Y0, w, h - fh, '#3aa88a', '#ffd23f');
 }
+// Muro del templo: enlucido blanco con zócalo rojo y techito de tejas azules encima.
+function wall(P, f, X0, Y0, w, h) {
+  P.rect(X0, Y0, w, h, '#4a6ab0');
+  if (w > h) { P.rect(X0, Y0, w, Math.ceil(h / 2), '#7a94d0'); for (let x = X0; x < X0 + w; x += 2) P.px(x, Y0 + h - 1, '#2a3e78'); }
+  else { P.rect(X0, Y0, Math.ceil(w / 2), h, '#7a94d0'); for (let y = Y0; y < Y0 + h; y += 2) P.px(X0 + w - 1, y, '#2a3e78'); }
+  frame(P, X0, Y0, w, h, '#2a3e78');
+}
+// Campanario: techo de cobre verde a cuatro aguas y la campana de bronce asomando al centro.
+function bell(P, f, X0, Y0, w, h) {
+  tileRoof(P, X0, Y0, w, h, '#3aa88a', '#ffd23f');
+  const cx = X0 + Math.floor(w / 2), cy = Y0 + Math.floor(h / 2);
+  for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) { const d = Math.hypot(x, y); if (d <= 4) P.px(cx + x, cy + y, d > 3.2 ? '#5a3a1e' : x + y < -1 ? '#e8b85a' : '#b8862e'); }
+  for (const [dx, dy] of [[0, 0], [w - 3, 0], [0, h - 3], [w - 3, h - 3]]) P.rect(X0 + dx, Y0 + dy, 3, 3, '#d8341e');
+}
 function gatePost(P, f, X0, Y0, w, h) { P.rect(X0, Y0, w, h, '#d8341e'); P.rect(X0, Y0, w, 2, '#ff6a4a'); frame(P, X0, Y0, w, h, '#7a1a14'); }
 // Puesto de la calle de tiendas: techito de teja de color y mercadería alegre a la vista.
 function stall(P, f, X0, Y0, w, h, rnd) {
@@ -393,9 +412,10 @@ function modern(P, f, X0, Y0, w, h, rnd) {
   for (let y = fy + 1; y < fy + fh; y += 3) P.rect(X0, y, w, 1, '#8fc8f0');
   for (let x = X0; x < X0 + w; x += 6) P.rect(x, fy, 1, fh, '#ffffff');
   P.rect(X0, fy, w, 2, acc);
-  const rh = h - fh;
-  P.rect(X0, Y0, w, rh, '#f4f6fa');
+  const rh = h - fh, rc = tint(ROOFTOP[f.tone % ROOFTOP.length], 0.25);
+  P.rect(X0, Y0, w, rh, rc);
   P.rect(X0 + 1, Y0 + 1, w - 2, 1, '#ffffff');
+  for (let y = Y0 + 4; y < Y0 + rh - 2; y += 4) for (let x = X0 + 3; x < X0 + w - 2; x += 4) P.px(x, y, shade(rc));
   frame(P, X0, Y0, w, rh, '#a8b4c8');
   // azotea: franja de color, claraboyas, un jardín grande con senderos y algunos equipos
   P.rect(X0 + 3, Y0 + 3, w - 6, 2, acc);
@@ -417,8 +437,8 @@ function modern(P, f, X0, Y0, w, h, rnd) {
 // Edificio de exposiciones (inventado): marco reticulado blanco con una esfera plateada encima.
 function expo(P, f, X0, Y0, w, h) {
   P.rect(X0, Y0, w, h, '#e8f0fa');
-  for (let x = X0; x < X0 + w; x += 6) P.rect(x, Y0, 2, h, '#ffffff');
-  for (let y = Y0; y < Y0 + h; y += 6) P.rect(X0, y, w, 2, '#ffffff');
+  for (let x = X0; x < X0 + w; x += 6) P.rect(x, Y0, 2, h, (x - X0) % 36 === 0 ? '#ff7eb6' : '#ffffff');
+  for (let y = Y0; y < Y0 + h; y += 6) P.rect(X0, y, w, 2, (y - Y0) % 36 === 0 ? '#ff7eb6' : '#ffffff');
   for (let y = Y0 + 2; y < Y0 + h; y += 6) for (let x = X0 + 2; x < X0 + w; x += 6) P.rect(x, y, 4, 4, '#8fd3ff');
   frame(P, X0, Y0, w, h, '#8a9ab0');
   const cx = X0 + Math.floor(w / 2), cy = Y0 + Math.floor(h / 2), R = Math.floor(Math.min(w, h) * 0.32);
@@ -438,6 +458,8 @@ function drawBuilding(P, f, rnd) {
     case 'pagoda': return pagoda(P, f, X0, Y0, w, h);
     case 'gatePost': return gatePost(P, f, X0, Y0, w, h);
     case 'shrine': return shrine(P, f, X0, Y0, w, h);
+    case 'wall': return wall(P, f, X0, Y0, w, h);
+    case 'bell': return bell(P, f, X0, Y0, w, h);
     case 'stall': return stall(P, f, X0, Y0, w, h, rnd);
     case 'modern': return modern(P, f, X0, Y0, w, h, rnd);
     case 'expo': return expo(P, f, X0, Y0, w, h);
