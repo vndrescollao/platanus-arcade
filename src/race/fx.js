@@ -209,6 +209,7 @@ export class RaceFx {
         for (let i = 0; i < 3; i++) this.part(e.x, e.y, tx * dir * (6 + rnd() * 8) + (e.nx || 0) * 3, ty * dir * (6 + rnd() * 8) + (e.ny || 0) * 3, rnd() < 0.5 ? C.gold : C.white, 0.22, { shape: 'line', w: 0.15, drag: 0.9 });
       } break;
       case 'boostPad': if (k) this.speedLines(k, 6); break;
+      case 'draft': if (k && this.near(k.x, k.y)) { this.speedLines(k, 10); const f = this.front(k, 0.6); this.ring(f.x, f.y, C.cyan, 0.6, 3, 0.25); } break;
       case 'miniturbo': if (k) { const b = this.back(k); this.ring(b.x, b.y, e.lvl > 1 ? C.pink : C.cyan, 0.4, 2.4, 0.22, 0.3); } break;
       case 'wrecked': if (k) { this.burst(k.x, k.y, [C.flame, C.flame2, C.smoke], 22, 9, { life: 0.7, size: 0.8, vz: 5, g: 10 }); this.ring(k.x, k.y, C.flame, 1, 6, 0.4, 0.5); this.shake(k, 300, 0.012); } break;
       case 'box': this.ring(e.x, e.y, C.lime, 0.6, 3.2, 0.25, 0.3); break;
@@ -427,6 +428,7 @@ export class RaceFx {
         this.part(b.x, b.y, -b.fx * 6 + k.vx * 0.2, -b.fy * 6 + k.vy * 0.2, [C.cyan, C.pink2, C.lime, C.white][(t * 20 | 0) % 4], 0.35, { shape: 'line', w: 0.25, drag: 0.9 });
         if (rnd() < 0.5) this.speedLines(k, 1);
       } else if (k.boostT > 0 && rnd() < 0.5) this.speedLines(k, 1);
+      else if ((k.draftT > 0 && rnd() < 0.5) || (k.draftC > 0.3 && rnd() < k.draftC * 0.4)) this.speedLines(k, 1);
       if (k.inkT > 0 && rnd() < 0.4) { const b = this.back(k, 0.3); this.part(b.x, b.y, -b.fx * 2, -b.fy * 2, rnd() < 0.5 ? C.ink : C.inkP, 0.6, { size: 0.5 }); }
       if (k.magnetT > 0 && rnd() < 0.5) { const f = this.front(k, 0.7); this.part(f.x, f.y, Math.cos(k.h) * 6 + k.vx, Math.sin(k.h) * 6 + k.vy, rnd() < 0.5 ? C.orange : C.cyan, 0.2, { shape: 'line', w: 0.15, drag: 1 }); }
       if (k.item === 'sopaipilla3' && k.uses > 0 && k.rouletteT <= 0) {

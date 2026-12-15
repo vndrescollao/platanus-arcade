@@ -4,6 +4,8 @@ import { CIRCUITS } from './circuits.js';
 // Nombres de cada mundo (circuit.world; sin campo = 'conce').
 export const WORLD_NAMES = { conce: 'CONCE', valpo: 'VALPARAÍSO', isla: 'ISLA' };
 const worldName = (id) => WORLD_NAMES[id] || String(id).toUpperCase();
+// Nombre propio de cada copa (un objeto típico de su mundo); si no hay, "COPA <MUNDO>".
+const CUP_NAMES = { conce: 'COPA PUENTE', conce1: 'COPA PUENTE', conce2: 'COPA LAGUNA', valpo: 'COPA ASCENSOR', isla: 'COPA CARACOLA', total: 'COPA ESTRELLA' };
 
 // Parte una lista en grupos de 3 (o 4 si sobra uno).
 function chunk3(ids) {
@@ -33,12 +35,15 @@ export function buildCups(circuits = CIRCUITS) {
   for (const [w, ids] of byWorld) {
     if (ids.length < 3) { small.push(...ids); continue; }
     const groups = chunk3(ids);
-    groups.forEach((order, i) => cups.push({ id: w + (groups.length > 1 ? i + 1 : ''), name: 'COPA ' + worldName(w) + (groups.length > 1 ? ' ' + (i + 1) : ''), order }));
+    groups.forEach((order, i) => {
+      const id = w + (groups.length > 1 ? i + 1 : '');
+      cups.push({ id, name: CUP_NAMES[id] || 'COPA ' + worldName(w) + (groups.length > 1 ? ' ' + (i + 1) : ''), order });
+    });
   }
   if (small.length >= 3) chunk3(small).forEach((order, i, a) => cups.push({ id: 'mixta' + (i + 1), name: 'COPA MIXTA' + (a.length > 1 ? ' ' + (i + 1) : ''), order }));
   const all = circuits.map((c) => c.id);
-  if (!cups.length) cups.push({ id: 'total', name: 'COPA TOTAL', order: all });
-  else if (cups.length > 1 || small.length) cups.push({ id: 'total', name: 'COPA TOTAL', order: all });
+  if (!cups.length) cups.push({ id: 'total', name: CUP_NAMES.total, order: all });
+  else if (cups.length > 1 || small.length) cups.push({ id: 'total', name: CUP_NAMES.total, order: all });
   return cups;
 }
 

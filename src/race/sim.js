@@ -139,6 +139,7 @@ export class RaceSim {
       else c = this.aiControl(k, dt, leaderHumanProg);
       const w0 = k.shieldT, w1 = k.superT, w2 = k.inkT, w3 = k.cloudT, w4 = k.magnetT;
       this.stepKart(k, c, dt);
+      if (this.phase === 'race' || this.phase === 'finishing') this.stepDraft(k, dt);
       // Fin de efectos con duración (para sonidos y efectos de término).
       if (w0 > 0 && k.shieldT <= 0) this.emit({ type: 'itemEnd', k, id: TIMED[0] });
       if (w1 > 0 && k.superT <= 0) this.emit({ type: 'itemEnd', k, id: TIMED[1] });
@@ -190,13 +191,13 @@ export class RaceSim {
     const t = this.track;
     k.hitFlash = Math.max(0, k.hitFlash - dt);
     k.launchCd = Math.max(0, k.launchCd - dt);
-    for (const f of ['boostT', 'superT', 'shieldT', 'invulnT', 'cloudT', 'inkT', 'stallT', 'magnetT']) if (k[f] > 0) k[f] = Math.max(0, k[f] - dt);
+    for (const f of ['boostT', 'superT', 'shieldT', 'invulnT', 'cloudT', 'inkT', 'stallT', 'magnetT', 'draftT']) if (k[f] > 0) k[f] = Math.max(0, k[f] - dt);
 
     // Ruleta de comodín
     if (k.rouletteT > 0) {
       k.rouletteT -= dt;
       if (k.rouletteT <= 0) {
-        k.item = rollItem((k.rank - 1) / Math.max(1, this.karts.length - 1), this.rand, k.hp / 100, this.wear);
+        k.item = rollItem(this.itemFrac(k), this.rand, k.hp / 100, this.wear);
         k.uses = ITEMS[k.item].uses || 1;
         this.emit({ type: 'itemReady', k });
       }
@@ -222,11 +223,15 @@ export class RaceSim {
     let surfMul = sp.speed;
     if (sp.off) surfMul = sp.half ? 1 - (1 - sp.speed) * (1 - P.offroad) * 1.6 : sp.speed + (1 - sp.speed) * (P.offroad - 0.42) * 0.9;
     surfMul = clamp(surfMul, 0.3, 1);
-    const hpMul = this.wear ? 0.7 + 0.3 * (k.hp / 100) : 1;
+    // Daño: quita velocidad punta, pero nunca deja fuera de carrera (mínimo 82 %), y se recupera
+    // de a poco hasta 60 si pasa un rato sin golpes (siempre hay chance de remontar).
+    if (this.wear && k.hp < 60 && this.time - (k.lastDmgT || 0) > 5) k.hp = Math.min(60, k.hp + 2.5 * dt);
+    const hpMul = this.wear ? 0.82 + 0.18 * (k.hp / 100) : 1;
     const aiMul = k.human ? 1 : k.ai.speedMul || 1;
     let maxS = P.maxSpeed * surfMul * hpMul * aiMul;
     if (k.cloudT > 0) maxS *= 0.8;
     if (k.boostT > 0 || k.superT > 0) maxS = Math.max(maxS, P.maxSpeed * (k.superT > 0 ? 1.42 : 1.3) * hpMul);
+    else if (k.draftT > 0) maxS = Math.max(maxS, P.maxSpeed * 1.12 * hpMul);
     if (k.magnetT > 0) maxS *= 1.12;
 
     let throttle = c.throttle, steer = c.steer;
@@ -450,9 +455,39 @@ export class RaceSim {
     }
   }
 
+  // Posición para el sorteo de comodines: mezcla el puesto con la distancia al líder
+  // (quien va muy lejos recibe comodines de remontada aunque esté a mitad de tabla).
+  itemFrac(k) {
+    const n = Math.max(1, this.karts.length - 1);
+    const rankF = (k.rank - 1) / n;
+    let lead = -1e9; for (const o of this.karts) if (!o.finished) lead = Math.max(lead, o.prog);
+    const gapF = clamp((lead - k.prog) / 220, 0, 1);
+    return clamp(Math.max(rankF, gapF * 0.9 + rankF * 0.1), 0, 1);
+  }
+
+  // Rebufo: ir pegado detrás de otro a buena velocidad carga un pequeño turbo.
+  stepDraft(k, dt) {
+    const sp = Math.hypot(k.vx, k.vy);
+    if (k.air || k.fallT > 0 || sp < 18 || k.boostT > 0 || k.superT > 0) { k.draftC = Math.max(0, (k.draftC || 0) - dt * 2); return; }
+    const fx = Math.cos(k.h), fy = Math.sin(k.h);
+    let behind = false;
+    for (const o of this.karts) {
+      if (o === k || o.fallT > 0 || o.air) continue;
+      const dx = o.x - k.x, dy = o.y - k.y;
+      if (Math.abs(dx) > 16 || Math.abs(dy) > 16) continue;
+      const fwd = dx * fx + dy * fy, lat = Math.abs(-dx * fy + dy * fx);
+      if (fwd > 2.5 && fwd < 14 && lat < 1.8) { behind = true; break; }
+    }
+    if (behind) {
+      k.draftC = (k.draftC || 0) + dt;
+      if (k.draftC > 1.1) { k.draftC = 0; k.draftT = 1.1; this.emit({ type: 'draft', k }); }
+    } else k.draftC = Math.max(0, (k.draftC || 0) - dt * 1.5);
+  }
+
   damage(k, amt) {
     if (!this.wear || amt <= 0) return;
     const before = k.hp;
+    k.lastDmgT = this.time;
     k.hp = Math.max(0, k.hp - amt * k.P.armor);
     k.hitFlash = 0.25;
     if (before > 0 && k.hp === 0) this.emit({ type: 'wrecked', k });
@@ -635,7 +670,11 @@ export class RaceSim {
         break;
       }
       case 'gaviota': {
-        const tgt = this.order.find((o) => o.rank === k.rank - 1) || this.order.find((o) => o !== k && !o.finished);
+        // Desde los últimos puestos la gaviota va directo por el líder (remontada); si no, por el de adelante.
+        const back = k.rank >= this.karts.length - 2 && k.rank > 2;
+        const lead = this.order.find((o) => o !== k && !o.finished);
+        const tgt = (back && lead) || this.order.find((o) => o.rank === k.rank - 1) || lead;
+        if (back && lead) this.emit({ type: 'gullLeader', k, target: lead });
         this.projectiles.push({ type: 'gaviota', x: k.x, y: k.y, vx: fx * 40, vy: fy * 40, owner: k, target: tgt, life: 12, age: 0, a: k.h });
         break;
       }
@@ -748,9 +787,12 @@ export class RaceSim {
     const ai = k.ai;
     const out = { steer: 0, throttle: 1, drift: false, driftPressed: false, item: false };
     // Ajuste de dificultad + "goma" (más rápido si va detrás de los humanos)
-    const gap = clamp((leaderHumanProg - k.prog) / 250, -1, 1);
+    // "Goma": la IA que va detrás de los humanos acelera y la que se escapa adelante afloja,
+    // para que siempre haya rivales cerca peleando (más fuerte en dificultad baja).
+    const gap = clamp((leaderHumanProg - k.prog) / 160, -1, 1);
     const base = this.diff.speed * (0.94 + ai.skill * 0.06);
-    ai.speedMul = k.finished ? 0.85 : base * (1 + gap * this.diff.rubber);
+    const rb = gap > 0 ? this.diff.rubber : this.diff.rubberAhead;
+    ai.speedMul = k.finished ? 0.85 : base * (1 + gap * rb);
 
     ai.laneT -= dt;
     if (ai.laneT <= 0) { ai.laneT = 2 + this.rand() * 3; ai.lane = (this.rand() - 0.5) * 0.55; }
