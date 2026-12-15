@@ -1,17 +1,16 @@
 <!DOCTYPE html><html><body style="margin:0;background:#0b0f03">
 <canvas id="c" width="1280" height="660" style="image-rendering:pixelated"></canvas>
 <script type="module">
+import '../src/gfx/portraits.js';
 import { CLASICOS } from '../src/gfx/portraits-clasicos.js';
 import { pxText, PX } from '../src/gfx/pixel.js';
-const L = [['pincoya','PINCOYA','#35b59a'],['camahueto','CAMAHUETO','#ffd86b'],['trentren','TRENTREN','#74d65a'],['alicia','ALICIA','#ff7a8a'],['cheshire','CHESHIRE','#f8a040'],['holmes','HOLMES','#c8b48c'],['dracula','DRÁCULA','#d0405a'],['pinocho','PINOCHO','#5ab8ff'],['robin','ROBIN','#7ad05a'],['caperucita','CAPERUCITA','#ff6a72']];
+const N = { pincoya:'PINCOYA', camahueto:'CAMAHUETO', trentren:'TRENTREN', alicia:'ALICIA', cheshire:'CHESHIRE', holmes:'HOLMES', dracula:'DRÁCULA', pinocho:'PINOCHO', robin:'ROBIN', caperucita:'CAPERUCITA' };
 const c = document.getElementById('c').getContext('2d'); c.imageSmoothingEnabled=false;
 c.fillStyle='#0b0f03'; c.fillRect(0,0,1280,660);
 const lab=(t,x,y,col,s=2)=>{const p=new PX(t.length*6,8);pxText(p,0,0,t,col);c.drawImage(p.canvas(s),x,y);};
-L.forEach(([id,name,col],i)=>{ const x=10+(i%5)*254, y=10+Math.floor(i/5)*325; const p=CLASICOS[id]();
+Object.keys(N).forEach((id,i)=>{ const x=10+(i%5)*254, y=10+Math.floor(i/5)*325; const p=CLASICOS[id]();
   c.fillStyle='#3a3a0a'; c.fillRect(x,y,244,244); c.fillStyle='#141a04'; c.fillRect(x+2,y+2,240,240);
-  c.drawImage(p.canvas(5), x+2, y+2);
-  c.drawImage(p.canvas(1), x+2, y+252);
-  c.drawImage(p.canvas(1.0), x+2, y+252);
-  lab(name, x+60, y+262, col, 3); });
+  c.drawImage(p.canvas(5), x+2, y+2); c.drawImage(p.canvas(1), x+2, y+252);
+  lab(N[id], x+60, y+262, '#e1ff00', 3); });
 window.done=true;
 </script></body></html>
