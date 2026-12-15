@@ -132,6 +132,22 @@ export const CIRCUITS = [
     ramps: [{ x: 446, y: 846, a: 238, w: 9, l: 4, lift: 1 }],
     items: [[700, 510], [890, 600], [850, 760], [540, 880], [320, 840], [320, 680], [300, 520]],
   },
+  {
+    id: 'almendral',
+    world: 'valpo',
+    name: 'ALMENDRAL',
+    place: 'Valparaíso · Av. Errázuriz · Congreso · Feria Cardonal',
+    color: '#ffd23f',
+    laps: 3,
+    width: 16,
+    route: VP.almendral,
+    shortcuts: [
+      { name: 'FERIA', pts: VP.mercado, width: 10, risky: true },
+    ],
+    boosts: [[1400, 420, 0], [1800, 420, 0], [1960, 520, 90], [1600, 620, 180]],
+    ramps: [{ x: 1960, y: 470, a: 90, w: 14, l: 5 }],
+    items: [[1320, 420], [1720, 420], [1960, 560], [1700, 620], [1300, 620], [1220, 520]],
+  },
 ];
 
 export const circuitById = (id) => CIRCUITS.find((c) => c.id === id) || CIRCUITS[0];

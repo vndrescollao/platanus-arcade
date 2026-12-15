@@ -184,3 +184,17 @@ export function muralSprite(seed) {
     });
   });
 }
+
+// Puesto de feria: toldo de color con frutas y verduras a la vista (Mercado Cardonal).
+export function stallSprite(c) {
+  return memo('stall' + c, () => {
+    const col = [VC.red, VC.blue, VC.yellow, VC.green, VC.orange, VC.pink][c % 6];
+    const goods = ['#ef3e4a', '#ffd23f', '#2ec27e', '#ff8a3d', '#b892ff', '#7ad04a'];
+    const r = rng(c * 31 + 3);
+    return make(26, 22, (set) => {
+      for (let y = 0; y < 12; y++) for (let x = 0; x < 26; x++) set(x, y, y === 0 ? tint(col, 0.35) : y === 11 ? shade(col) : Math.floor(x / 3) % 2 ? col : '#ffffff');
+      for (let y = 12; y < 22; y++) for (let x = 1; x < 25; x++) set(x, y, y === 21 || x === 1 || x === 24 ? VC.woodD : VC.wood);
+      for (let y = 13; y < 20; y += 2) for (let x = 3; x < 23; x += 2) { const g = goods[Math.floor(r() * goods.length)]; set(x, y, g); set(x + 1, y, shade(g)); }
+    });
+  });
+}
