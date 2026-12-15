@@ -222,3 +222,23 @@ function poker() {
 
 const PORTRAITS = { andres, konstanza, poker, ...CLASICOS };
 export function portrait48(id) { return (PORTRAITS[id] || andres)(); }
+
+// Insignia redonda (18x18) para la carrera: la cara reducida a la mitad promediando colores
+// (se dibuja a escala 1:1 con los autos, sin perder nitidez) y un aro del color del personaje.
+export function badge18(id, ring) {
+  const src = portrait48(id);
+  const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const px = new PX(18, 18);
+  for (let y = 0; y < 18; y++) for (let x = 0; x < 18; x++) {
+    const d = Math.hypot(x + 0.5 - 9, y + 0.5 - 9);
+    if (d > 9) continue;
+    if (d > 7.6) { px.set(x, y, d > 8.4 ? '#140c12' : ring); continue; }
+    const acc = [0, 0, 0]; let n = 0;
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+      const c = src.get(7 + (x - 1) * 2 + i, 5 + (y - 1) * 2 + j) || '#fff4e0';
+      const v = hex(c); acc[0] += v[0]; acc[1] += v[1]; acc[2] += v[2]; n++;
+    }
+    px.set(x, y, '#' + acc.map((v) => Math.round(v / n).toString(16).padStart(2, '0')).join(''));
+  }
+  return px;
+}
