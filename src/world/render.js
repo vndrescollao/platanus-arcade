@@ -81,6 +81,7 @@ const UDEC = ['#f0e6cc', '#fff8e4', '#ccbea0', '#7a6e56'];
 
 // ---------- Suelo (vectores, antes de cuantizar) ----------
 export function drawFeatureVis(ctx, f) {
+  if (f.look) f = { ...f, type: f.look }; // decorado sin superficie que se pinta como otro tipo (calles de villa)
   const t = f.type;
   switch (t) {
     case 'forest': {
@@ -829,7 +830,7 @@ const TIRE = (() => {
 })();
 const NB12 = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const LOW = new Set(['walk', 'lagoon', 'sandbar', 'lawn', 'ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'boardwalk', 'dirt']);
+const LOW = new Set(['vlow', 'walk', 'lagoon', 'sandbar', 'lawn', 'ground', 'grass', 'park', 'campus', 'forest', 'sand', 'pave', 'plaza', 'sidewalk', 'contour', 'water', 'road', 'bridge', 'raildeck', 'railway', 'pier', 'boardwalk', 'dirt']);
 
 export class ChunkRenderer {
   constructor(scene, world, track, layerDepth = 0) {
@@ -1101,6 +1102,11 @@ export class ChunkRenderer {
     const wave = hex(MC.wave), water1 = hex(MC.water1);
     const ox = cx * n, oy = cy * n;
     const kw = key(water1), waterM = hex(MC.water), waterDk = hex(MC.waterD);
+    // Pasto con manchones grandes (más claro / más oscuro) en trama ordenada: nada de verde liso.
+    const PATCH = new Map([[MC.ground, [MC.grass, MC.grassLo]], [MC.grass, [MC.grassHi, MC.grassLo]], [MC.park, [MC.parkHi, MC.grass]], [MC.campus, [MC.parkHi, MC.grass]]]
+      .map(([b, [h, l]]) => [key(hex(b)), [hex(h), hex(l)]]));
+    const pf = new Float32Array(CHUNK * CHUNK).fill(NaN);
+    const field = (X, Y) => Math.sin(X * 0.083 + Y * 0.031) + Math.sin(X * 0.027 - Y * 0.071 + 1.3) + 0.7 * Math.sin(X * 0.19 + Y * 0.13 + 4.1) + 0.5 * Math.sin(X * 0.011 + Y * 0.017 + 2.2);
     const riv = (oy + yb) / PXM > RIVER.y0 && (oy + ya) / PXM < RIVER.y1;
     const rw = riv ? new Float32Array(CHUNK * CHUNK).fill(NaN) : null;
     let lastK = -1, lastList = null, lastWater = false;
@@ -1132,6 +1138,13 @@ export class ChunkRenderer {
         }
         if (!lastList) continue;
         const v = NOISE[(((oy + y) & 255) << 8) | ((ox + x) & 255)];
+        const pc = PATCH.get(k);
+        if (pc) {
+          const mi = rowM + ((x / PXM) | 0);
+          if (Number.isNaN(pf[mi])) pf[mi] = field(Math.floor((ox + x) / PXM), Math.floor(Y));
+          const f = pf[mi] + (BAYER[brow + ((ox + x) & 3)] - 7.5) * 0.09;
+          if (f > 1.15 || f < -1.25) { const c = f > 0 ? pc[0] : pc[1]; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; if (v < 0.04) { const c2 = f > 0 ? pc[1] : pc[0]; d[i] = c2[0]; d[i + 1] = c2[1]; d[i + 2] = c2[2]; } continue; }
+        }
         let acc = 0;
         for (const [c, p] of lastList) { acc += p; if (v < acc) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; break; } }
       }

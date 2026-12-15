@@ -470,6 +470,28 @@ export function buildWorld() {
     if (w >= h) { for (let x = x0 + 2.3; x < x1 - 1; x += 2.6) for (const y of [y0 + 3, y1 - 3]) if (D() < fill) deco('car', x, y, { c: Math.floor(D() * 8), vert: true, r: 3 }); }
     else { for (let y = y0 + 2.3; y < y1 - 1; y += 2.6) for (const x of [x0 + 3, x1 - 3]) if (D() < fill) deco('car', x, y, { c: Math.floor(D() * 8), vert: false, r: 3 }); }
   };
+  // Villa de decorado (sin colisión): calles y casas que solo se pintan, para rellenar sin tocar la pista.
+  const villa = (x0, y0, x1, y1, bh = 34, opts = {}) => {
+    const st = (x, y, xx, yy, w) => F.push({ kind: 'line', type: 'vlow', look: 'road', pts: [[x, y], [xx, yy]], width: w, layer: 5, bb: [Math.min(x, xx) - w, Math.min(y, yy) - w, Math.max(x, xx) + w, Math.max(y, yy) + w] });
+    for (let by = y0; by + bh <= y1 + 1; by += bh) {
+      const a = y0 === by ? by : by + 4, d = by + bh - 4, dep = Math.min(13, (d - a) / 2 - 1);
+      for (const [ya, top] of [[a, true], [d - dep, false]]) {
+        let x = x0 + 2;
+        while (x < x1 - 6) {
+          const w = 7 + Math.floor(D() * 6), xe = Math.min(x1 - 2, x + w), v = D();
+          if (xe - x > 4) {
+            const sty = v < 0.5 ? 'tile' : v < 0.82 ? 'zinc' : v < 0.95 ? 'flat' : 'garden';
+            rect('bldg', x + 0.5, ya, xe - 0.5, ya + dep - (D() < 0.3 ? 2 : 0), 3, { h: sty === 'flat' ? 6 : 3 + Math.floor(D() * 2), style: sty, tone: Math.floor(D() * 4), house: true });
+            if (D() < 0.4) deco('stree', (x + xe) / 2, top ? ya + dep + 2.2 : ya - 2.2, { canopy: 1.6 + D() * 1.2, sp: D() < 0.3 ? 'rose' : D() < 0.45 ? 'jaca' : 'platano', r: 4 });
+          }
+          x = xe;
+        }
+      }
+      if (by + bh + 3 < y1) st(x0, by + bh - 1, x1, by + bh - 1, 6);
+      if (D() < 0.7) deco('car', x0 + 8 + D() * (x1 - x0 - 16), by + bh - 2.4, { c: Math.floor(D() * 8), vert: false, r: 4 });
+    }
+    if (opts.cross) for (const cx of opts.cross) st(cx, y0, cx, y1, 6);
+  };
   // ---------- 2. Collao: Av. Collao, Estadio Ester Roa, Laguna Lo Galindo y la UdeC ----------
   {
     nroad('road', [[2080, 140], [2640, 140]], 20, { name: 'AV. COLLAO', avenue: true });
@@ -509,6 +531,14 @@ export function buildWorld() {
     deco('grada', 2588, 300, { w: 6, h: 26, r: 16, c: '#ffd040' });
     parking(2114, 196, 2140, 282);
     for (let y = 300; y < 590; y += 12) deco('stree', 2104, y, { canopy: 2.6, sp: 'platano', r: 4 });
+    // Estacionamiento del estadio demarcado a ambos lados de la diagonal
+    parking(2504, 204, 2552, 246, 0.75); parking(2556, 154, 2604, 184, 0.75);
+    // Villa Collao entre la avenida y la UdeC, locales en Lo Galindo y Larenas
+    villa(2148, 198, 2282, 286, 30, { cross: [2215] });
+    shops(2582, 405, 2600, 515, 'e', 3);
+    shops(2446, 604, 2570, 620, 's', 4);
+    barrio(2084, 652, 2290, 756, 62, 52);
+    for (let x = 2330; x < 2500; x += 14) deco('stree', x, 346, { canopy: 2.4, sp: 'jaca', r: 4 });
   }
 
   // ---------- 3. San Pedro de la Paz: Laguna Grande, bosque de pinos y dunas ----------
@@ -543,8 +573,13 @@ export function buildWorld() {
     // Pedro Aguirre Cerda: locales y estacionamientos frente a la avenida
     parking(570, 3348, 700, 3368); shops(570, 3370, 700, 3386, 'n', 5);
     shops(720, 3350, 800, 3368, 'n', 3); parking(820, 3348, 960, 3368); shops(820, 3370, 960, 3386, 'n', 5);
+    parking(968, 3348, 1080, 3368); shops(968, 3370, 1080, 3386, 'n', 4); shops(1090, 3350, 1236, 3386, 'n', 5);
+    // Frente norte de Pedro Aguirre Cerda: locales mirando a la avenida y villa detrás (solo decorado)
+    for (const [a, b] of [[300, 480], [500, 700], [720, 920], [940, 1110], [1130, 1250]]) shops(a, 3300, b, 3316, 's', Math.round((b - a) / 34));
+    villa(300, 3246, 1250, 3294, 46, { cross: [490, 710, 930, 1120] });
+    for (let x = 580; x < 980; x += 16) deco('stree', x, 3396, { canopy: 2.6, sp: 'platano', r: 4 });
     // Condominio con techos de colores al noreste de la laguna
-    barrio(990, 3400, 1236, 3494, 62, 46);
+    barrio(990, 3400, 1239, 3494, 62, 46);
     // Senderos del parque: de los locales a la laguna y del condominio a la playa
     line('walk', [[640, 3388], [640, 3412]], 3, 4); line('walk', [[890, 3388], [890, 3416]], 3, 4);
     line('walk', [[1000, 3500], [1040, 3560], [1010, 3610]], 3, 4); line('walk', [[560, 3440], [520, 3520], [540, 3590]], 3, 4);
