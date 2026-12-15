@@ -240,6 +240,8 @@ export class RaceScene extends Phaser.Scene {
         case 'pedHit': if (audible) sfx.pedHit(pan); break;
         case 'pedDodge': if (this.near(null, e.x, e.y)) sfx.pedDodge(0); break;
         case 'shortcut': if (k && k.human) sfx.shortcut(pan); break;
+        case 'draft': if (k && k.human) sfx.draft(pan); break;
+        case 'gullLeader': if (e.target && e.target.human) sfx.gullAlert(this.panFor(e.target) ?? 0, true); else if (k && k.human) sfx.gullAlert(pan, false); break;
         case 'wrecked': if (audible) sfx.wrecked(pan); this.burst(k, PCOL.smoke, 20, 0); break;
         case 'lap': if (k.human) (e.final ? sfx.finalLap : sfx.lap)(pan); break;
         case 'finish': if (k.human) sfx.finish(); break;
