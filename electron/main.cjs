@@ -1,4 +1,4 @@
-// App de escritorio de Rush: abre dist/ en una ventana a pantalla completa.
+// App de escritorio de Turbo Conce: abre dist/ en una ventana a pantalla completa.
 const { app, BrowserWindow, Menu, protocol, net, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -30,7 +30,7 @@ function createWindow() {
     height: 900,
     minWidth: 960,
     minHeight: 540,
-    backgroundColor: '#050702',
+    backgroundColor: '#ffd9e8',
     title: 'Rush',
     fullscreen: !process.env.TURBO_WINDOWED,
     autoHideMenuBar: true,
@@ -55,7 +55,7 @@ function createWindow() {
       e.preventDefault();
     }
   });
-  win.loadURL('app://rush/index.html');
+  win.loadURL('app://turbo/index.html');
   return win;
 }
 

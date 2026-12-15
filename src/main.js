@@ -1,6 +1,7 @@
 // Punto de entrada: configura Phaser y registra las escenas.
 import Phaser from 'phaser';
-import { W, H, PAL } from './config.js';
+import { W, H } from './config.js';
+import { loadFonts, CSS } from './theme.js';
 import * as input from './input.js';
 const { pollAll } = input;
 import { loadGame, game } from './state.js';
@@ -16,7 +17,7 @@ import { SoundScene } from './scenes/sound.js';
 import { prewarmStep } from './world/render.js';
 
 async function start() {
-  await loadGame();
+  await Promise.all([loadGame(), loadFonts()]);
   setMuted(game.muted);
   const params = new URLSearchParams(location.search);
   const g = new Phaser.Game({
@@ -24,7 +25,7 @@ async function start() {
     parent: 'game-root',
     width: W,
     height: H,
-    backgroundColor: PAL.bgCss,
+    backgroundColor: CSS.blush,
     pixelArt: true,
     roundPixels: false,
     antialias: false,

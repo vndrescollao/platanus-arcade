@@ -1,11 +1,12 @@
 // Garaje: cada jugador elige personaje, vehículo y piezas, con estadísticas en vivo.
 import Phaser from 'phaser';
-import { W, H, PAL } from '../config.js';
+import { W, H } from '../config.js';
 import { game, saveGame } from '../state.js';
 import { inputs, claimPads, padOf } from '../input.js';
 import { CHARACTERS, charById } from '../data/characters.js';
 import { BODIES, PARTS, STAT_KEYS, STAT_NAMES, bodyById, partById, defaultBuild, computeStats } from '../data/vehicles.js';
-import { txt, setTxt, panel, statBar } from '../ui.js';
+import { txt, setTxt, panel } from '../ui.js';
+import { C, PLAYER, themeBg, lacePanel, ribbon, iconRow } from '../theme.js';
 import { vehicleTex } from './boot.js';
 import { sfx, playMusic } from '../audio.js';
 import { cssToNum } from '../util.js';
@@ -18,45 +19,50 @@ export class GarageScene extends Phaser.Scene {
 
   create() {
     playMusic('menu');
-    this.cameras.main.setBackgroundColor(PAL.bg);
+    themeBg(this, W, H);
     const n = game.players;
     this.panels = [];
     for (let i = 0; i < n; i++) {
-      const px = n === 1 ? 0 : i * (W / 2 + 1);
-      const pw = n === 1 ? W : W / 2 - 1;
+      const px = n === 1 ? 0 : i * (W / 2);
+      const pw = n === 1 ? W : W / 2;
       this.panels.push(this.makePanel(i, px, pw, n === 1));
     }
-    if (n === 2) this.add.graphics().fillStyle(PAL.frame, 1).fillRect(W / 2 - 1, 0, 2, H);
     window.__turbo.scene = 'garage';
   }
 
   makePanel(i, px, pw, wide) {
     const p = { i, px, pw, wide, row: 0, ready: false };
-    p.g = this.add.graphics();
-    const accent = i === 0 ? PAL.lime : PAL.pink;
-    p.accent = accent;
+    const pl = PLAYER[i];
+    p.accent = pl.c;
+    let L;
     if (wide) {
-      p.L = { porX: px + 24, porY: 22, porS: 2, nameX: px + 24, nameY: 128, nameS: 2, traitY: 148, vehX: px + 72, vehY: 196, vehS: 4,
-        statX: px + 24, statY: 252, statDY: 15, barX: px + 116, rowX: px + 300, rowY: 26, rowDY: 26, valX: px + 616, rowS: 1 };
+      L = { porX: 30, porY: 28, nameX: 140, nameY: 36, padX: 30, padY: 140, padW: 218, padH: 62, vehS: 4,
+        statX: 30, statY: 222, statDY: 20, barX: 148, barStep: 10, rowX: 306, rowY: 32, rowDY: 32, valX: 598, rowS: 2, ribW: 300, ribH: 22, ribCx: 453 };
+      lacePanel(this, 18, 16, 242, 328);
+      lacePanel(this, 284, 16, 338, 328);
     } else {
-      p.L = { porX: px + 10, porY: 10, porS: 2, nameX: px + 116, nameY: 14, nameS: 2, traitY: 34, vehX: px + 190, vehY: 76, vehS: 3,
-        statX: px + 10, statY: 270, statDY: 12, barX: px + 102, rowX: px + 10, rowY: 116, rowDY: 16, valX: px + pw - 10, rowS: 1 };
+      L = { porX: px + 18, porY: 18, nameX: px + 122, nameY: 22, padX: px + 122, padY: 40, padW: pw - 140, padH: 74, vehS: 3,
+        statX: px + 18, statY: 292, statDY: 10, barX: px + pw - 18 - 90, barStep: 9, rowX: px + 26, rowY: 130, rowDY: 17, valX: px + pw - 26, rowS: 2, ribW: pw - 52, ribH: 14, ribCx: px + pw / 2 };
+      lacePanel(this, px + 8, 8, pw - 16, 344);
     }
-    const L = p.L;
-    p.g2 = this.add.graphics();
-    panel(p.g2, L.porX - 2, L.porY - 2, 48 * L.porS + 4, 48 * L.porS + 4, PAL.panel, accent);
-    p.por = this.add.image(L.porX, L.porY, 'por-andres').setOrigin(0, 0).setScale(L.porS);
-    p.name = txt(this, L.nameX, L.nameY, '', accent, L.nameS);
-    p.trait = txt(this, L.nameX, L.traitY, '', PAL.slate, 1);
-    p.veh = this.add.image(L.vehX, L.vehY, 'dot').setScale(L.vehS);
-    p.cert = txt(this, L.vehX, L.vehY + (wide ? 26 : 22), '', PAL.slate, 1, 0.5, 0);
-    p.statLabels = STAT_KEYS.map((k, j) => txt(this, L.statX, L.statY + j * L.statDY, STAT_NAMES[k], PAL.slate, 1));
+    p.L = L;
+    lacePanel(this, L.porX, L.porY, 96, 96, { fill: '#ffd9e8', line: '#ff9cc2', lace: null, shadow: false });
+    p.por = this.add.image(L.porX, L.porY, 'por-andres').setOrigin(0, 0).setScale(2);
+    p.name = txt(this, L.nameX, L.nameY, '', pl.d, 2);
+    const g = this.add.graphics();
+    panel(g, L.padX, L.padY, L.padW, L.padH, C.blush, C.blush);
+    for (let x = L.padX + 6; x < L.padX + L.padW - 6; x += 12) g.fillStyle(C.white, 1).fillRect(x, L.padY + L.padH - 8, 6, 2);
+    p.veh = this.add.image(L.padX + L.padW / 2, L.padY + L.padH / 2 - 2, 'dot').setScale(L.vehS);
+    p.statLabels = STAT_KEYS.map((k, j) => txt(this, L.statX, L.statY + j * L.statDY, STAT_NAMES[k], C.ink, wide ? 2 : 1));
+    p.flowers = STAT_KEYS.map(() => null);
+    p.band = ribbon(this, L.ribCx, 0, L.ribW, L.ribH, { fill: pl.css, dark: i === 0 ? '#c22a6b' : '#5f3fd1' });
+    if (wide) this.add.image(214, 52, 'th-copihue').setOrigin(0, 0).setScale(2);
     p.rows = ROWS.map((r, j) => ({
-      label: txt(this, L.rowX, L.rowY + j * L.rowDY, ROW_NAMES[r], PAL.slate, L.rowS),
-      val: txt(this, L.valX, L.rowY + j * L.rowDY, '', PAL.white, L.rowS, 1, 0),
+      label: r === 'ready' ? txt(this, L.ribCx, L.rowY + j * L.rowDY, ROW_NAMES[r], C.ink, L.rowS, 0.5, 0.5) : txt(this, L.rowX, L.rowY + j * L.rowDY, ROW_NAMES[r], C.ink, L.rowS, 0, 0.5),
+      val: txt(this, L.valX, L.rowY + j * L.rowDY, '', C.berry, L.rowS, 1, 0.5),
     }));
     p.colorSw = this.add.graphics();
-    p.padTag = txt(this, px + pw - 10, wide ? 8 : 4, '', accent, 1, 1, 0);
+    p.padTag = this.add.image(wide ? 600 : px + pw - 22, wide ? 30 : 22, 'th-pad').setScale(2).setVisible(false);
     this.refresh(p);
     return p;
   }
@@ -66,41 +72,39 @@ export class GarageScene extends Phaser.Scene {
     const ch = charById(s.charId);
     const b = s.build;
     const L = p.L;
+    const pl = PLAYER[p.i];
     p.por.setTexture('por-' + ch.id);
-    setTxt(p.padTag, padOf(p.i) ? 'MANDO' : '');
+    p.padTag.setVisible(!!padOf(p.i));
+    if (p.wide) p.padTag.setPosition(250 - 14, 30);
     setTxt(p.name, ch.name);
-    setTxt(p.trait, ch.traits.join(' · '));
     p.veh.setTexture(vehicleTex(this, ch.id, b)).setRotation(0);
     const body = bodyById(b.body);
-    setTxt(p.cert, body.cert || '');
     const st = computeStats(ch, b);
-    p.g.clear();
-    STAT_KEYS.forEach((k, j) => statBar(p.g, L.barX, L.statY + j * L.statDY + 1, st[k], 10, p.accent, p.wide ? 8 : 6));
+    STAT_KEYS.forEach((k, j) => { p.flowers[j] = iconRow(this, L.barX, L.statY + j * L.statDY - 1, st[k], 10, p.i === 0 ? 'th-heart' : 'th-heart-p2', 'th-heart-off', L.barStep, p.flowers[j]); });
     const vals = {
       char: ch.name, body: body.name, engine: partById('engine', b.engine).name, wheels: partById('wheels', b.wheels).name,
       spoiler: partById('spoiler', b.spoiler).name, glider: partById('glider', b.glider).name, color: '', decal: PARTS.decal.find((d) => d.id === b.decal).name,
-      ready: p.ready ? 'SÍ' : '',
+      ready: '',
     };
+    const selRow = p.ready ? ROWS.indexOf('ready') : p.row;
+    p.band.setY(L.rowY + selRow * L.rowDY - L.ribH / 2 - 2);
     p.rows.forEach((r, j) => {
       const key = ROWS[j];
-      const on = j === p.row && !p.ready;
-      r.label.setTint(on ? p.accent : key === 'ready' && p.ready ? p.accent : PAL.slate);
+      const on = j === selRow;
+      r.label.setTint(on ? C.white : C.ink);
       const v = vals[key];
-      setTxt(r.val, key === 'ready' ? (p.ready ? '✓' : '') : on ? '◀ ' + v + (key === 'color' ? '    ' : '') + ' ▶' : v + (key === 'color' ? '    ' : ''));
-      r.val.setTint(on ? PAL.white : PAL.slate);
+      const sw = key === 'color' ? '     ' : '';
+      setTxt(r.val, key === 'ready' ? '' : on && !p.ready ? '◀ ' + v + sw + ' ▶' : v + sw);
+      r.val.setTint(on ? C.white : key === 'ready' ? C.white : pl.d);
     });
+    setTxt(p.rows[ROWS.indexOf('ready')].label, p.ready ? '♥ LISTO ♥' : 'LISTO');
     // Muestra de color
     const ci = ROWS.indexOf('color');
-    const r = p.rows[ci];
     p.colorSw.clear();
     const on = ci === p.row && !p.ready;
-    const sx = L.valX - (on ? 12 + 6 * 2 : 0) - 22, sy = L.rowY + ci * L.rowDY - 1;
-    p.colorSw.fillStyle(PAL.bg, 1).fillRect(sx - 1, sy - 1, 22, 10);
-    p.colorSw.fillStyle(cssToNum(b.color), 1).fillRect(sx, sy, 20, 8);
-    void r;
-    if (p.ready) {
-      p.g.fillStyle(p.accent, 1).fillRect(L.rowX - 6, L.rowY + ROWS.indexOf('ready') * L.rowDY, 3, 7);
-    }
+    const sw = p.wide ? 26 : 22, sh = 12;
+    const sx = L.valX - (on ? 18 : 0) - sw - 2, sy = L.rowY + ci * L.rowDY - sh / 2;
+    panel(p.colorSw, sx - 1, sy - 1, sw + 2, sh + 2, cssToNum(b.color), C.ink);
   }
 
   change(p, dir) {

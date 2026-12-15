@@ -94,6 +94,15 @@ Todo el audio es original y se sintetiza en vivo con Web Audio (no hay archivos 
 - **Ajustes**: en el título, **SONIDO** abre volumen general, música y efectos (0 a 10, se guardan), y un selector para escuchar cada tema.
 - Código: `src/audio/` (`core.js` mezcla y ajustes, `synth.js` sintetizadores, `sfx.js` efectos, `engine.js` motores, `songs.js` partituras, `music.js` secuenciador).
 
+## Interfaz
+
+Todas las pantallas usan el tema **Copihue** de `src/theme.js`: fondo de encaje rosado, paneles de papel con borde de festón, cintas para marcar la opción elegida, escarapelas en el HUD, corazones para vida y estadísticas, y copihues (la flor de Chile) como adorno. Para una pantalla nueva:
+
+- Colores: `C` (números para Phaser) y `CSS` (textos `#rrggbb`). Jugador 1 rosado y jugador 2 morado en `PLAYER`.
+- Texto: `txt()` de `src/ui.js`, con la fuente Tiny5 (OFL, en `src/assets/fonts/`) convertida a pixel art al cargar. Usa escala 2 para lo que se lee de lejos.
+- Piezas: `themeBg`, `lacePanel`, `ribbon`, `rosette`, `vine` e `iconRow`. El título del juego está en `GAME_TITLE` y su logo se dibuja letra por letra (`logoPX`).
+- Sin textos de apoyo debajo de los títulos y sin colores oscuros o grises.
+
 ## Pruebas
 
 Con el servidor de desarrollo corriendo (`npm run dev`):
@@ -111,7 +120,8 @@ La prueba usa Playwright con Chromium. Recorre los menús con teclado y con un m
 - `src/race/sim.js`: simulación de la carrera con paso fijo y semilla (física, IA, comodines y vueltas). No depende de Phaser, como base para el modo online.
 - `src/world/`: registro de mundos (`worlds.js`, cada circuito dice en qué mundo corre), mapa de Concepción (`map.js`), de Valparaíso (`valpo.js` y su arte en `valpoart.js`) y de la Isla (`isla.js` y `islaart.js`), pistas y superficies (`track.js`), dibujo del mapa por trozos (`render.js`, y `worldrender.js` para los mundos nuevos) y vida decorativa animada (`life.js`: gaviotas, botes, tren, ascensor, tortugas, cascada, destellos del agua).
 - `src/gfx/lifesprites.js`: autos, micros y peatones (los mueve la simulación con los datos `life` de cada mundo).
-- `src/gfx/`: herramientas de pixel art, fuente propia, retratos, vehículos e íconos.
+- `src/theme.js` y `src/ui.js`: tema visual de la interfaz (ver Interfaz).
+- `src/gfx/`: herramientas de pixel art, retratos, vehículos e íconos.
 - `src/data/`: personajes, vehículos y piezas, comodines y circuitos.
 - `src/input.js`: teclado y mandos (Gamepad API, mapeo estándar).
 - `src/audio.js`: efectos y música generados con Web Audio.
