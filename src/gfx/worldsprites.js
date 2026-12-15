@@ -1,0 +1,186 @@
+// Sprites de pixel art para los mundos nuevos (Valparaíso, isla...): vista cenital, luz del noroeste,
+// 6 px por metro. Cada sprite se genera una vez y queda en caché.
+import { rng } from '../util.js';
+
+const cache = new Map();
+const rgbCache = new Map();
+export const rgb = (c) => { let v = rgbCache.get(c); if (!v) { v = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; rgbCache.set(c, v); } return v; };
+export const memo = (key, f) => { let v = cache.get(key); if (!v) { v = f(); cache.set(key, v); } return v; };
+
+// Lienzo de píxeles escrito directo en ImageData. set(x, y, '#rrggbb' | null)
+export function make(w, h, fn) {
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, w | 0); cv.height = Math.max(1, h | 0);
+  const ctx = cv.getContext('2d');
+  const img = ctx.createImageData(cv.width, cv.height), d = img.data;
+  const set = (x, y, c, a = 255) => {
+    x = Math.floor(x); y = Math.floor(y);
+    if (!c || x < 0 || y < 0 || x >= cv.width || y >= cv.height) return;
+    const [r, g, b] = rgb(c), i = (y * cv.width + x) * 4;
+    d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a;
+  };
+  const get = (x, y) => { const i = (y * cv.width + x) * 4; return d[i + 3] ? [d[i], d[i + 1], d[i + 2]] : null; };
+  fn(set, get);
+  ctx.putImageData(img, 0, 0);
+  return cv;
+}
+
+// Rota un lienzo en múltiplos de 90° (0..3).
+export function rot90(cv, q) {
+  q = ((q % 4) + 4) % 4;
+  if (!q) return cv;
+  const o = document.createElement('canvas');
+  o.width = q % 2 ? cv.height : cv.width; o.height = q % 2 ? cv.width : cv.height;
+  const c = o.getContext('2d');
+  c.translate(o.width / 2, o.height / 2); c.rotate((q * Math.PI) / 2); c.drawImage(cv, -cv.width / 2, -cv.height / 2);
+  return o;
+}
+
+export const VC = {
+  ink: '#2a2238', inkSoft: '#4a3f5c', white: '#fffdf4', cream: '#fff1d6',
+  red: '#ef3e4a', redD: '#b02434', orange: '#ff8a3d', yellow: '#ffd23f', yellowD: '#e0a422', green: '#2ec27e', greenD: '#1a8a5a',
+  teal: '#2ec4b6', blue: '#3a86ff', blueD: '#2552b8', sky: '#8fd3ff', pink: '#ff7eb6', pinkD: '#d44a8a', lilac: '#b892ff', brown: '#9a5b34', brownD: '#6a3a1e',
+  wood: '#c98a52', woodD: '#8f5a30', woodL: '#e6b07a', steel: '#9aa9b8', steelD: '#5e6c7c', glass: '#bfeaff', glassD: '#5aa6cc', tire: '#20202a',
+  skin: ['#f6d2b4', '#e2b08a', '#c68a5e', '#8e5a3a'], hair: ['#2a1c14', '#5a3a22', '#a8743c', '#e8c070', '#1c1c24', '#c85a3a'],
+};
+
+// ---------- Mobiliario urbano ----------
+export function lamp2Sprite() {
+  // Farol de fierro fundido con dos faroles (vista cenital): base, brazo y luces cálidas.
+  return memo('lamp2', () => make(7, 7, (set) => {
+    set(3, 3, VC.ink); set(2, 3, '#3a3a4a'); set(4, 3, '#3a3a4a'); set(3, 2, '#3a3a4a');
+    set(1, 3, '#fff2b0'); set(5, 3, '#fff2b0'); set(0, 3, '#ffd86a'); set(6, 3, '#ffd86a');
+    set(1, 2, '#ffe890'); set(5, 2, '#ffe890');
+  }));
+}
+
+export function bollardSprite() {
+  return memo('bollard', () => make(5, 5, (set) => {
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { const d = (x - 2) ** 2 + (y - 2) ** 2; if (d <= 4) set(x, y, d <= 1 ? '#5a5a6a' : x + y < 4 ? '#3a3a48' : '#24242e'); }
+    set(1, 1, '#8a8a9a');
+  }));
+}
+
+export function benchSprite() {
+  return memo('bench', () => make(12, 5, (set) => {
+    for (let x = 0; x < 12; x++) { set(x, 0, VC.woodL); set(x, 1, VC.wood); set(x, 2, VC.woodL); set(x, 3, VC.wood); set(x, 4, VC.woodD); }
+    for (const x of [1, 10]) for (let y = 0; y < 5; y++) set(x, y, '#3a3a48');
+  }));
+}
+
+// Toldo de tienda a rayas que sale sobre la vereda (up = la tienda está al norte).
+const AWN = [[VC.red, VC.white], [VC.green, VC.white], [VC.blue, VC.white], [VC.yellow, VC.orange], [VC.pink, VC.white], [VC.teal, VC.cream], [VC.orange, VC.cream], [VC.lilac, VC.white]];
+export function awningSprite(c, up) {
+  return memo(`awn:${c}:${up}`, () => {
+    const [a, b] = AWN[c % AWN.length];
+    const W = 24, H = 9;
+    return make(W, H, (set) => {
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const yy = up ? y : H - 1 - y; // borde con flecos del lado de la calle
+        let col = Math.floor(x / 3) % 2 ? a : b;
+        if (yy === H - 1) col = x % 2 ? a : null;
+        else if (yy === H - 2) col = Math.floor(x / 3) % 2 ? shade(a) : shade(b);
+        if (yy === 0) col = shade(a);
+        set(x, y, col);
+      }
+    });
+  });
+}
+function shade(h) { const [r, g, b] = rgb(h); const k = 0.78; return '#' + [r, g, b].map((v) => Math.round(v * k).toString(16).padStart(2, '0')).join(''); }
+function tint(h, k) { const [r, g, b] = rgb(h); return '#' + [r, g, b].map((v) => Math.min(255, Math.round(v + (255 - v) * k)).toString(16).padStart(2, '0')).join(''); }
+export { shade, tint };
+
+// Carrito de comida (sopaipillas, maní, mote con huesillo) con quitasol.
+export function cartSprite(c) {
+  return memo('cart' + c, () => {
+    const um = [[VC.red, VC.white], [VC.yellow, VC.red], [VC.blue, VC.yellow], [VC.green, VC.yellow], [VC.pink, VC.white]][c % 5];
+    return make(15, 15, (set) => {
+      for (let y = 4; y < 12; y++) for (let x = 2; x < 13; x++) set(x, y, y === 4 || x === 2 ? '#d8d8e0' : y === 11 || x === 12 ? '#7a7a88' : '#b8b8c8');
+      for (let x = 3; x < 12; x += 2) set(x, 6, VC.orange);
+      // quitasol (círculo con gajos)
+      for (let y = 0; y < 15; y++) for (let x = 0; x < 15; x++) {
+        const dx = x - 6.5, dy = y - 6.5, d = Math.hypot(dx, dy);
+        if (d > 6.6) continue;
+        const seg = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 8) % 2;
+        set(x, y, d > 5.8 ? shade(um[seg]) : (dx + dy < -3 ? tint(um[seg], 0.25) : um[seg]));
+      }
+      set(6, 6, '#fff'); set(7, 7, shade(um[0]));
+    });
+  });
+}
+
+export function kioskSprite(c) {
+  return memo('kiosk' + c, () => {
+    const col = [VC.green, VC.blue, VC.red, VC.orange][c % 4];
+    return make(14, 12, (set) => {
+      for (let y = 0; y < 12; y++) for (let x = 0; x < 14; x++) {
+        let k = col;
+        if (y === 0 || x === 0) k = tint(col, 0.35);
+        else if (y === 11 || x === 13) k = shade(col);
+        else if ((x + y) % 4 === 0) k = shade(col);
+        set(x, y, k);
+      }
+      // revistas y diarios a la vista
+      const mags = [VC.yellow, VC.pink, VC.white, VC.sky, VC.orange];
+      for (let x = 2; x < 12; x += 2) { set(x, 9, mags[x % 5]); set(x + 1, 9, mags[(x + 1) % 5]); set(x, 10, mags[(x + 2) % 5]); }
+    });
+  });
+}
+
+export function telescopeSprite() {
+  return memo('tele', () => make(5, 5, (set) => { set(2, 2, '#3a3a48'); set(1, 1, '#c8c8d0'); set(0, 0, '#e8e8f0'); set(3, 3, '#5a5a6a'); set(2, 3, '#5a5a6a'); }));
+}
+
+// Barrera del acceso al puerto (rojo y blanco).
+export function boomSprite() {
+  return memo('boom', () => make(60, 7, (set) => {
+    for (let x = 0; x < 6; x++) for (let y = 0; y < 7; y++) set(x, y, y === 0 || x === 0 ? '#e0e0e8' : '#9a9aa8');
+    for (let x = 6; x < 60; x++) { set(x, 3, Math.floor(x / 5) % 2 ? VC.red : VC.white); set(x, 4, '#2a2a34'); }
+  }));
+}
+
+// Contenedor refrigerado suelto (con equipo de frío).
+export function reeferSprite() {
+  return memo('reefer', () => make(15, 36, (set) => {
+    for (let y = 0; y < 36; y++) for (let x = 0; x < 15; x++) set(x, y, x === 0 ? '#ffffff' : x === 14 ? '#b8c0c8' : y % 3 === 0 ? '#d0d8e0' : '#eef2f6');
+    for (let x = 2; x < 13; x++) for (let y = 31; y < 35; y++) set(x, y, (x + y) % 2 ? '#5a6470' : '#3a4450');
+  }));
+}
+
+// Bote de pesca artesanal varado en la arena (casco de color, borda blanca).
+export function rowboatSprite(c) {
+  return memo('rowb' + c, () => {
+    const col = [VC.blue, VC.red, VC.yellow, VC.green, VC.orange, VC.teal][c % 6];
+    const W = 42, H = 14;
+    return make(W, H, (set) => {
+      for (let x = 0; x < W; x++) {
+        const t = x / (W - 1);
+        const half = Math.round(6.2 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5 + (t > 0.8 ? 0 : 0)) * (t > 0.85 ? (1 - t) / 0.15 : 1));
+        for (let y = 7 - half; y <= 6 + half; y++) {
+          const edge = y === 7 - half || y === 6 + half;
+          set(x, y, edge ? (y < 7 ? tint(col, 0.3) : shade(col)) : (Math.abs(y - 6.5) > half - 2 ? VC.white : (x % 9 === 0 ? VC.woodD : VC.wood)));
+        }
+      }
+      for (const x of [12, 22, 31]) for (let y = 3; y < 11; y++) set(x, y, VC.woodD);
+    });
+  });
+}
+
+// Mural callejero sobre un muro de contención (franjas y figuras de colores).
+export function muralSprite(seed) {
+  return memo('mural' + (seed % 24), () => {
+    const r = rng(seed * 97 + 5);
+    const pal = [VC.pink, VC.yellow, VC.teal, VC.blue, VC.orange, VC.lilac, VC.green, VC.red];
+    const W = 30 + Math.floor(r() * 18), H = 6;
+    return make(W, H, (set) => {
+      const bg = pal[Math.floor(r() * pal.length)];
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) set(x, y, bg);
+      for (let k = 0; k < 7; k++) {
+        const cx = r() * W, cy = r() * H, rr = 1 + r() * 2.5, col = pal[Math.floor(r() * pal.length)];
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((x - cx) ** 2 + ((y - cy) * 1.6) ** 2 < rr * rr) set(x, y, col);
+      }
+      for (let x = 0; x < W; x += 1 + Math.floor(r() * 3)) if (r() < 0.3) set(x, 1 + Math.floor(r() * 4), VC.white);
+      for (let x = 0; x < W; x++) set(x, H - 1, shade(bg));
+    });
+  });
+}

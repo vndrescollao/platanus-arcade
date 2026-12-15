@@ -5,7 +5,7 @@ import { game } from '../state.js';
 import { inputs, connectedPads, resetPads } from '../input.js';
 import { drawOverview } from '../world/render.js';
 import { txt, setTxt } from '../ui.js';
-import { sfx, playMusic, unlockAudio } from '../audio.js';
+import { sfx, playMusic, unlockAudio, audioCtx } from '../audio.js';
 
 export class TitleScene extends Phaser.Scene {
   constructor() { super('title'); }
@@ -34,6 +34,8 @@ export class TitleScene extends Phaser.Scene {
     this.items = this.opts.map((s, i) => txt(this, W / 2, 238 + i * 22, s, PAL.white, 2, 0.5, 0.5));
     this.sel = data && data.sel != null ? data.sel : game.players === 2 ? 1 : 0;
     this.pads = txt(this, W / 2, H - 14, '', PAL.dimCss ? 0x6b7350 : PAL.slate, 1, 0.5, 0.5);
+    // En el navegador, un botón del mando no cuenta como gesto: el audio espera una tecla o un clic.
+    this.audioHint = txt(this, W / 2, 14, '', PAL.pink, 1, 0.5, 0.5);
     this.t = 0;
     playMusic('menu');
     window.__turbo.scene = 'title';
@@ -67,5 +69,7 @@ export class TitleScene extends Phaser.Scene {
     });
     const pads = connectedPads().length;
     setTxt(this.pads, pads ? 'MANDOS ' + pads : '');
+    const c = audioCtx();
+    setTxt(this.audioHint, c && c.state !== 'running' && !game.muted && !/Electron/.test(navigator.userAgent) ? 'PULSA UNA TECLA PARA ACTIVAR EL SONIDO' : '');
   }
 }

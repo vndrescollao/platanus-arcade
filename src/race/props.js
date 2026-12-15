@@ -114,7 +114,7 @@ export class Props {
       for (let i = 0; i < Math.max(1, L.n || 1); i++) {
         this.walkers.push({
           pts: L.pts, cum, len, s: R() * len, dir: R() < 0.5 ? 1 : -1, v: 1.1 + R() * 0.5, waitT: R() * 3,
-          side: (R() - 0.5) * 1.6, variant: Math.floor(R() * 8), x: 0, y: 0, a: 0, step: 0,
+          side: L.side ? (R() < 0.5 ? -1 : 1) * L.side + (R() - 0.5) * 1.2 : (R() - 0.5) * 1.6, variant: Math.floor(R() * 8), x: 0, y: 0, a: 0, step: 0,
           downT: 0, dodgeT: 0, dvx: 0, dvy: 0, ox: 0, oy: 0, r: 0.45,
         });
       }

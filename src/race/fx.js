@@ -7,6 +7,8 @@ import { P } from '../gfx/art.js';
 import { walkerSprite, WALKER_VARIANTS, splatPX, starPX, featherPX, plusPX, petalPX } from '../gfx/propsprites.js';
 // Autos, micro y obstáculos con el arte del mapa (miran hacia -x: se giran media vuelta al dibujar).
 import { obstacleSprite, carSprite, busSprite } from '../gfx/mapsprites.js';
+import * as LS from '../gfx/lifesprites.js';
+import { worldIdOf } from '../world/worlds.js';
 
 const S = 1 / PXM;
 const TAU = Math.PI * 2;
@@ -33,11 +35,22 @@ export class RaceFx {
       tex(sc, 'obs-' + k, () => obstacleSprite(k, false));
       tex(sc, 'obs-' + k + '-b', () => obstacleSprite(k, true));
     }
-    for (let i = 0; i < 6; i++) tex(sc, 'car-' + i, () => carSprite(i, false));
-    tex(sc, 'bus', () => busSprite(false));
-    for (let v = 0; v < WALKER_VARIANTS; v++) {
-      for (let f = 0; f < 2; f++) tex(sc, `ped-${v}-${f}`, () => walkerSprite(v, f, false));
-      tex(sc, `ped-${v}-d`, () => walkerSprite(v, 0, true));
+    // Concepción usa los autos del mapa (miran a -x); los otros mundos, los sprites de vida del mundo (miran a +x).
+    this.lifeArt = worldIdOf(this.sim.track.c) !== 'conce';
+    if (this.lifeArt) {
+      for (let i = 0; i < LS.VARIANTS.cars; i++) tex(sc, 'lcar-' + i, () => LS.carSprite(i));
+      for (let i = 0; i < LS.VARIANTS.buses; i++) tex(sc, 'lbus-' + i, () => LS.busSprite(i));
+      for (let v = 0; v < LS.VARIANTS.walkers; v++) {
+        for (let f = 0; f < 2; f++) tex(sc, `lped-${v}-${f}`, () => LS.walkerSprite(v, f, false));
+        tex(sc, `lped-${v}-d`, () => LS.walkerSprite(v, 0, true));
+      }
+    } else {
+      for (let i = 0; i < 6; i++) tex(sc, 'car-' + i, () => carSprite(i, false));
+      tex(sc, 'bus', () => busSprite(false));
+      for (let v = 0; v < WALKER_VARIANTS; v++) {
+        for (let f = 0; f < 2; f++) tex(sc, `ped-${v}-${f}`, () => walkerSprite(v, f, false));
+        tex(sc, `ped-${v}-d`, () => walkerSprite(v, 0, true));
+      }
     }
     for (let i = 0; i < 4; i++) tex(sc, 'splat-' + i, () => splatPX(i + 1).canvas(1));
     tex(sc, 'fx-star', () => starPX().canvas(1));
@@ -57,9 +70,17 @@ export class RaceFx {
 
     const props = this.sim.props;
     this.obsSpr = props.obstacles.map((o) => sc.add.image(o.x, o.y, 'obs-' + o.kind).setDepth(2.2).setScale(S).setRotation(o.a));
-    this.carSpr = props.cars.map((c) => sc.add.image(c.x, c.y, c.kind === 'bus' ? 'bus' : 'car-' + c.variant).setDepth(4.6).setScale(S));
+    const L = this.lifeArt;
+    this.carRot = L ? 0 : Math.PI;
+    this.carSpr = props.cars.map((c, i) => {
+      const key = L
+        ? (c.kind === 'bus' ? 'lbus-' + ((c.lane.busVariant ?? i) % LS.VARIANTS.buses) : 'lcar-' + ((c.variant + i * 7) % LS.VARIANTS.cars))
+        : (c.kind === 'bus' ? 'bus' : 'car-' + c.variant);
+      return sc.add.image(c.x, c.y, key).setDepth(4.6).setScale(S);
+    });
+    this.pedKey = props.walkers.map((w, i) => (L ? `lped-${(w.variant + (i % 2) * 8) % LS.VARIANTS.walkers}-` : `ped-${w.variant}-`));
     this.carShadow = props.cars.map((c) => sc.add.rectangle(c.x, c.y, c.len, c.wid, 0x000000, 0.3).setDepth(3));
-    this.pedSpr = props.walkers.map((w) => sc.add.image(w.x, w.y, `ped-${w.variant}-0`).setDepth(4.4).setScale(S * 1.5));
+    this.pedSpr = props.walkers.map((w, i) => sc.add.image(w.x, w.y, this.pedKey[i] + '0').setDepth(4.4).setScale(L ? S * 1.35 : S * 1.5));
     this.scState = new Map();
   }
 
@@ -344,14 +365,14 @@ export class RaceFx {
     const props = sim.props;
     props.obstacles.forEach((o, i) => this.obsSpr[i].setTexture('obs-' + o.kind + (o.broken ? '-b' : '')).setAlpha(o.broken ? 0.75 : 1));
     props.cars.forEach((c, i) => {
-      this.carSpr[i].setPosition(c.x, c.y).setRotation(c.a + Math.PI).setAlpha(c.fade).setTint(c.stunT > 0 && Math.floor(t * 10) % 2 ? 0xffd0c0 : 0xffffff);
+      this.carSpr[i].setPosition(c.x, c.y).setRotation(c.a + this.carRot).setAlpha(c.fade).setTint(c.stunT > 0 && Math.floor(t * 10) % 2 ? 0xffd0c0 : 0xffffff);
       this.carShadow[i].setPosition(c.x + 0.3, c.y + 0.3).setRotation(c.a).setAlpha(0.3 * c.fade);
       if (c.stunT > 0 && rnd() < 0.3) this.part(c.x, c.y, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2, C.smoke, 0.6, { size: 0.9, z: 1 });
     });
     props.walkers.forEach((w, i) => {
       const s = this.pedSpr[i];
       const down = w.downT > 0;
-      s.setPosition(w.x, w.y).setRotation(w.a).setTexture(`ped-${w.variant}-${down ? 'd' : (w.waitT > 0 || w.dodgeT > 0 ? 0 : Math.floor(w.step * 2.5) % 2)}`);
+      s.setPosition(w.x, w.y).setRotation(w.a).setTexture(this.pedKey[i] + `${down ? 'd' : (w.waitT > 0 || w.dodgeT > 0 ? 0 : Math.floor(w.step * 2.5) % 2)}`);
       if (down && Math.floor(t * 6) !== Math.floor((t - dt) * 6)) {
         const a = t * 5;
         for (let j = 0; j < 2; j++) this.part(w.x + Math.cos(a + j * Math.PI) * 0.9, w.y + Math.sin(a + j * Math.PI) * 0.9, 0, 0, C.gold, 0.18, { size: 0.35, z: 1.2 });
