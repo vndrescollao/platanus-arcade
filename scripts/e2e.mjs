@@ -1,5 +1,5 @@
 // Prueba de punta a punta con Playwright (Chromium): menús con teclado y mando simulado,
-// carreras completas en los 3 circuitos (1 y 2 jugadores), pausa, resultados, errores y FPS.
+// carreras completas en los 6 circuitos (1 y 2 jugadores), pausa, resultados, errores y FPS.
 // Uso: npm run dev (en otra terminal) y luego npm run test:e2e [URL]
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
@@ -33,16 +33,15 @@ check(true, 'título cargó');
 
 // Rejilla de colisión: un cambio de arte no debe mover nada manejable. Si un cambio de pista es intencional,
 // actualiza estos valores (hash FNV-1a de la rejilla de superficie y del corredor de cada circuito).
-const GRID_HASH = { centro: '3137297c', puentes: '893b4e87', cerro: '4c67e45e' };
+const GRID_HASH = { centro: '3137297c', puentes: '893b4e87', cerro: '4c67e45e', pascualas: 'a6f34c83', collao: 'f3d09153', sanpedro: '97f79d3a', puerto: '3dcf723f', cerros: '6252f835', almendral: '435bf24b', playa: '2b78e3c4', pueblo: 'e785fd85', selva: '2f02db63' };
 const hashes = await p.evaluate(async () => {
   try {
-    const { buildWorld } = await import('/src/world/map.js');
+    const { worldFor } = await import('/src/world/worlds.js');
     const { Track } = await import('/src/world/track.js');
     const { CIRCUITS } = await import('/src/data/circuits.js');
-    const w = buildWorld();
     const out = {};
     for (const c of CIRCUITS) {
-      const t = new Track(c, w);
+      const t = new Track(c, worldFor(c));
       let h = 2166136261;
       for (const a of [t.grid, t.inCorr]) for (let i = 0; i < a.length; i++) { h ^= a[i]; h = Math.imul(h, 16777619); }
       out[c.id] = (h >>> 0).toString(16);
@@ -126,6 +125,15 @@ async function race({ players, circuit, laps, speed, shots, fpsCheck }) {
 await race({ players: 1, circuit: 'centro', laps: 1, speed: 6, shots: true, fpsCheck: true });
 await race({ players: 2, circuit: 'puentes', laps: 1, speed: 6, shots: true, fpsCheck: true });
 await race({ players: 1, circuit: 'cerro', laps: 1, speed: 6, shots: true });
+await race({ players: 1, circuit: 'pascualas', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 2, circuit: 'collao', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 1, circuit: 'sanpedro', laps: 1, speed: 6, shots: true });
+await race({ players: 1, circuit: 'puerto', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 2, circuit: 'cerros', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 1, circuit: 'almendral', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 1, circuit: 'playa', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 2, circuit: 'pueblo', laps: 1, speed: 6, shots: true, fpsCheck: true });
+await race({ players: 1, circuit: 'selva', laps: 1, speed: 6, shots: true, fpsCheck: true });
 
 // --- Copa completa: tabla tras cada carrera y podio final ---
 {

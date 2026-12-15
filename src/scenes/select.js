@@ -5,7 +5,7 @@ import { game, saveGame } from '../state.js';
 import { inputs } from '../input.js';
 import { CIRCUITS, circuitById } from '../data/circuits.js';
 import { CUPS, cupById, newCup } from '../data/cups.js';
-import { drawOverview } from '../world/render.js';
+import { worldFor, overviewOf } from '../world/worlds.js';
 import { getTrack } from './race.js';
 import { txt, setTxt, panel } from '../ui.js';
 import { sfx, playMusic } from '../audio.js';
@@ -56,7 +56,7 @@ export class SelectScene extends Phaser.Scene {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const sc = MAP / size;
     const ox = cx - size / 2, oy = cy - size / 2;
-    const cv = drawOverview(this.registry.get('world'), sc, ox, oy, size, size);
+    const cv = overviewOf(worldFor(c), sc, ox, oy, size, size);
     const ctx = cv.getContext('2d');
     const plot = (list, color, closed) => {
       ctx.fillStyle = color;
