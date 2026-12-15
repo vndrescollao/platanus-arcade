@@ -1,6 +1,6 @@
 # Construye la app de escritorio (macOS, Windows, Linux).
 # En main publica los instaladores en la versión "app" de GitHub Releases,
-# con enlaces fijos del tipo .../releases/download/app/Turbo-Conce-mac-arm64.dmg
+# con enlaces fijos del tipo .../releases/download/app/Rush-mac-arm64.dmg
 name: App de escritorio
 
 on:
@@ -66,6 +66,6 @@ jobs:
           gh release delete app --cleanup-tag --yes || true
           gh release create app out/* \
             --target "$GITHUB_SHA" \
-            --title "Turbo Conce (app de escritorio)" \
+            --title "Rush (app de escritorio)" \
             --latest \
-            --notes "Última versión de main ($GITHUB_SHA). Mac con chip Apple: Turbo-Conce-mac-arm64.dmg. Mac con Intel: Turbo-Conce-mac-x64.dmg. Windows: Turbo-Conce-windows.exe. Linux: Turbo-Conce-linux.AppImage. La app no está firmada por Apple: la primera vez, abre Ajustes del Sistema > Privacidad y seguridad > Abrir igualmente."
+            --notes "Última versión de main ($GITHUB_SHA). Mac con chip Apple: Rush-mac-arm64.dmg. Mac con Intel: Rush-mac-x64.dmg. Windows: Rush-windows.exe. Linux: Rush-linux.AppImage. La app no está firmada por Apple: la primera vez, abre Ajustes del Sistema > Privacidad y seguridad > Abrir igualmente."
