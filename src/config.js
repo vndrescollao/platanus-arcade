@@ -35,6 +35,6 @@ export const DIFFICULTIES = [
   { id: 'alta', name: 'ALTA', speed: 1.0, rubber: 0.05, itemSkill: 1.0 },
 ];
 
-export const POINTS = [10, 8, 6, 4, 2, 1];
+export const POINTS = [15, 12, 10, 8, 6, 4, 2, 1];
 
 
