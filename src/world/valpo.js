@@ -38,6 +38,9 @@ export const VP = {
   ],
   escalera: [[480, 900], [430, 820], [360, 722]],
   paseo: [[820, 700], [790, 760], [760, 840]],
+  almendral: [[1220, 420], [1960, 420], [1960, 620], [1400, 620], [1220, 620]],
+  mercado: [[1640, 420], [1700, 470], [1760, 520], [1820, 570], [1870, 620]],
+  congreso: [1592, 632, 1748, 690],
 };
 
 export function buildValpo() {
@@ -80,6 +83,7 @@ export function buildValpo() {
   line('road', [[130, 340], [480, 340]], 14, 5, { port: true });
   line('road', [[480, 340], [480, YE]], 14, 5, { port: true });
   line('pave', VP.contenedores, 10, 5, { port: true, alley: true });
+  line('pave', VP.mercado, 10, 5, { feria: true, name: 'FERIA' });
 
   // Cerros: calles serpenteantes con veredas angostas
   const hillRoad = (pts, w, name) => { line('sidewalk', pts, w + 5, 4, { hillwalk: true }); line('road', pts, w, 5, { name, hill: true }); };
@@ -128,6 +132,18 @@ export function buildValpo() {
     rect('sidewalk', x0, y0, x1, y1, 2);
     planLots(x0 + 3, y0 + 3, x1 - 3, y1 - 3, band);
   }
+  function nearMercado(x0, y0, x1, y1) {
+    const pts = VP.mercado;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1], L = Math.hypot(bx - ax, by - ay);
+      for (let t = 0; t <= L; t += 1.5) {
+        const px = ax + ((bx - ax) * t) / L, py = ay + ((by - ay) * t) / L;
+        const dx = Math.max(x0 - px, 0, px - x1), dy = Math.max(y0 - py, 0, py - y1);
+        if (Math.hypot(dx, dy) < 9.5) return true;
+      }
+    }
+    return false;
+  }
   function planLots(x0, y0, x1, y1, band) {
     const n = Math.max(1, Math.round((x1 - x0) / (11 + G() * 6)));
     const gx = (x1 - x0) / n;
@@ -138,6 +154,8 @@ export function buildValpo() {
       for (let r = 0; r < rows; r++) {
         const by0 = y0 + ((y1 - y0) * r) / rows + 0.6, by1 = y0 + ((y1 - y0) * (r + 1)) / rows - 0.6;
         const v = G();
+        if (nearMercado(bx0, by0, bx1, by1)) continue; // el pasaje de la feria cruza estas manzanas
+        { const [ca, cb, cc, cd] = VP.congreso; if (bx1 > ca && bx0 < cc && by1 > cb && by0 < cd) continue; }
         if (v < 0.06) { // patio con árbol o estacionamiento
           const cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
           rect('plaza', bx0, by0, bx1, by1, 3, { patio: true });
@@ -206,6 +224,16 @@ export function buildValpo() {
   deco('boom', 560, 396, { r: 8 });
   for (let x = 160; x < 470; x += 20) if (D() < 0.5) deco('reefer', x, 344.5, { r: 4 });
 
+  // ---------- Almendral: Congreso Nacional y feria del Mercado Cardonal ----------
+  { const [a, b, c, d] = VP.congreso; rect('building', a, b, c, d, 3, { h: 30, style: 'congreso', name: 'CONGRESO NACIONAL' }); }
+  for (let i = 0; i < VP.mercado.length - 1; i++) {
+    const [ax, ay] = VP.mercado[i], [bx, by] = VP.mercado[i + 1];
+    const L = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / L, ny = (bx - ax) / L;
+    for (let t = 4; t < L - 4; t += 5) {
+      const x = ax + ((bx - ax) * t) / L, y = ay + ((by - ay) * t) / L;
+      for (const sd of [-1, 1]) if (!B.nearRoad(x + nx * sd * 7.4, y + ny * sd * 7.4, 1.5)) deco('stall', x + nx * sd * 7.4, y + ny * sd * 7.4, { c: Math.floor(D() * 6), r: 4, a: Math.atan2(by - ay, bx - ax) });
+    }
+  }
   // ---------- Cerros: casas de colores ----------
   const parks = [
     ellipse(630, 790, 50, 34, 20), // Paseo Gervasoni / mirador

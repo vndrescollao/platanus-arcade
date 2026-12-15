@@ -78,7 +78,7 @@ En carrera, Círculo usa el comodín; en los menús, vuelve atrás. Por defecto,
 ## Cómo se juega
 
 - **Garaje:** cada jugador elige personaje y vehículo (Kart, TataMóvil, Sedán, Hatchback, Micro, Moto, Pickup) y lo arma con motor, ruedas, alerón, parapente, color y diseño. Las barras muestran velocidad, aceleración, manejo, peso, todoterreno y resistencia.
-- **Circuitos:** en Concepción, Centro, Biobío y Cerro Caracol; en Valparaíso, Puerto (Muelle Prat, Plaza Sotomayor y el terminal de contenedores) y Cerros (Cerro Concepción, Paseo Gervasoni y Cerro Alegre). Cada uno tiene atajos. Modo carrera o copa, dificultad baja/media/alta, desgaste sí/no y número de vueltas.
+- **Circuitos:** en Concepción, Centro, Biobío y Cerro Caracol; en Valparaíso, Puerto (Muelle Prat, Plaza Sotomayor y el terminal de contenedores) y Cerros (Cerro Concepción, Paseo Gervasoni y Cerro Alegre) y Almendral (Avenida Argentina, el Congreso y la feria del Cardonal). Cada uno tiene atajos. Modo carrera o copa, dificultad baja/media/alta, desgaste sí/no y número de vueltas.
 - **Copa:** se arma sola con los circuitos que existan (con 3 o 4 hay una sola copa; con más, copas de 3 y una COPA TOTAL). Puntos por puesto 15-12-10-8-6-4-2-1. Tras cada carrera hay una tabla con los puntos de cada circuito, el total y quién subió o bajó; al final, podio. Empates: más victorias, luego mejor puesto en la última carrera.
 - **Desgaste:** con desgaste activado, los choques bajan la vida del vehículo y su velocidad máxima. El comodín REPARAR la recupera.
 - **Salida turbo:** acelera justo cuando aparece ¡YA!. Si aceleras demasiado pronto, el motor se ahoga.
