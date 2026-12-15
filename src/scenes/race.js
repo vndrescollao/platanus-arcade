@@ -9,6 +9,7 @@ import { circuitById } from '../data/circuits.js';
 import { Track } from '../world/track.js';
 import { ChunkRenderer, prewarmStep } from '../world/render.js';
 import { RaceSim, NO_INPUT } from '../race/sim.js';
+import { RaceFx } from '../race/fx.js';
 import { vehicleTex } from './boot.js';
 import { sfx, Engine, playMusic, stopMusic, unlockAudio } from '../audio.js';
 import { angDiff, clamp, lerp, cssToNum } from '../util.js';
@@ -92,6 +93,7 @@ export class RaceScene extends Phaser.Scene {
     // Cajas, proyectiles y trampas
     this.boxSpr = this.sim.boxes.map((b) => this.add.image(b.x, b.y, 'box0').setDepth(2).setScale(S * 1.25));
     this.objSpr = new Map();
+    this.rfx = new RaceFx(this);
 
     // Motor por jugador
     this.engines = this.humans.map((k, i) => new Engine(nH === 1 ? 0 : i === 0 ? -0.6 : 0.6));
@@ -113,6 +115,7 @@ export class RaceScene extends Phaser.Scene {
   cleanup() {
     for (const e of this.engines) e.stop();
     this.chunks.destroy();
+    this.rfx.destroy();
     stopMusic();
     if (window.__turbo.race === this) window.__turbo.race = null;
   }
@@ -224,6 +227,7 @@ export class RaceScene extends Phaser.Scene {
         case 'spin': case 'spun': if (audible) sfx.hit(pan); break;
         default: break;
       }
+      this.rfx.onEvent(e);
       if (hud && hud.onEvent) hud.onEvent(e);
     }
     this.sim.events.length = 0;
@@ -385,6 +389,7 @@ export class RaceScene extends Phaser.Scene {
       fx[w++] = p;
     }
     fx.length = w;
+    this.rfx.render(dt, t);
 
     // Motores
     this.humans.forEach((k, i) => {

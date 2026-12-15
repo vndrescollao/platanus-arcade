@@ -108,6 +108,7 @@ export class HudScene extends Phaser.Scene {
     else if (e.type === 'wrecked') this.say(v, 'VEHÍCULO DAÑADO', PAL.red);
     else if (e.type === 'stolen') this.say(v, 'TE ROBARON', PAL.pink);
     else if (e.type === 'repair') this.say(v, 'REPARADO', PAL.lime);
+    else if (e.type === 'pedHit' && e.penalty) this.say(v, '+' + e.penalty + ' S', PAL.pink);
   }
 
   say(v, s, color, dur = 1.6) { setTxt(v.msg, s).setTint(color); v.msgT = dur; }

@@ -1,10 +1,13 @@
 // Copas: se arman solas con los circuitos que existan (mínimo 3 por copa).
 import { CIRCUITS } from './circuits.js';
 
-export function buildCups(circuits = CIRCUITS) {
-  const ids = circuits.map((c) => c.id);
-  if (ids.length <= 4) return [{ id: 'conce', name: 'COPA CONCE', order: ids }];
-  // Grupos de 3 (o 4 si sobra uno) y una copa con todos.
+// Nombres de cada mundo (circuit.world; sin campo = 'conce').
+export const WORLD_NAMES = { conce: 'CONCE', valpo: 'VALPARAÍSO', isla: 'ISLA' };
+const worldName = (id) => WORLD_NAMES[id] || String(id).toUpperCase();
+
+// Parte una lista en grupos de 3 (o 4 si sobra uno).
+function chunk3(ids) {
+  if (ids.length <= 4) return [ids];
   const groups = [];
   for (let i = 0; i < ids.length; i += 3) groups.push(ids.slice(i, i + 3));
   const last = groups[groups.length - 1];
@@ -13,8 +16,29 @@ export function buildCups(circuits = CIRCUITS) {
     if (last.length === 1) groups[groups.length - 1].push(...last);
     else groups.push([...groups[groups.length - 1].slice(-(3 - last.length)), ...last]);
   }
-  const cups = groups.map((order, i) => ({ id: 'copa' + (i + 1), name: 'COPA ' + (i + 1), order }));
-  cups.push({ id: 'total', name: 'COPA TOTAL', order: ids });
+  return groups;
+}
+
+// Una copa por mundo (si tiene 3 o más circuitos), los mundos chicos juntos en una copa mixta,
+// y una COPA TOTAL con todo cuando hay más de una copa.
+export function buildCups(circuits = CIRCUITS) {
+  const byWorld = new Map();
+  for (const c of circuits) {
+    const w = c.world || 'conce';
+    if (!byWorld.has(w)) byWorld.set(w, []);
+    byWorld.get(w).push(c.id);
+  }
+  const cups = [];
+  const small = [];
+  for (const [w, ids] of byWorld) {
+    if (ids.length < 3) { small.push(...ids); continue; }
+    const groups = chunk3(ids);
+    groups.forEach((order, i) => cups.push({ id: w + (groups.length > 1 ? i + 1 : ''), name: 'COPA ' + worldName(w) + (groups.length > 1 ? ' ' + (i + 1) : ''), order }));
+  }
+  if (small.length >= 3) chunk3(small).forEach((order, i, a) => cups.push({ id: 'mixta' + (i + 1), name: 'COPA MIXTA' + (a.length > 1 ? ' ' + (i + 1) : ''), order }));
+  const all = circuits.map((c) => c.id);
+  if (!cups.length) cups.push({ id: 'total', name: 'COPA TOTAL', order: all });
+  else if (cups.length > 1 || small.length) cups.push({ id: 'total', name: 'COPA TOTAL', order: all });
   return cups;
 }
 

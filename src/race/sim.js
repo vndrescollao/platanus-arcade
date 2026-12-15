@@ -5,8 +5,10 @@ import { charById } from '../data/characters.js';
 import { computeStats, physicsFromStats } from '../data/vehicles.js';
 import { rollItem, ITEMS } from '../data/items.js';
 import { rng, clamp, angDiff } from '../util.js';
+import { Props } from './props.js';
 
 const G = 24;
+const TIMED = ['paraguas', 'vientosur', 'jibia', 'nube', 'iman'];
 const TAU = Math.PI * 2;
 
 export class RaceSim {
@@ -28,6 +30,7 @@ export class RaceSim {
     this.boxes = track.itemRows.flatMap((r) => r.boxes.map((b) => ({ ...b, t: 0 })));
     this.karts = racers.map((r, i) => this.makeKart(r, i));
     this.placeGrid();
+    this.props = new Props(this);
     this.updateRanks();
   }
 
@@ -110,9 +113,14 @@ export class RaceSim {
       let c;
       if (k.human && !k.finished) c = controls[k.pIdx] || NO_INPUT;
       else c = this.aiControl(k, dt, leaderHumanProg);
+      const was = [k.shieldT, k.superT, k.inkT, k.cloudT, k.magnetT];
       this.stepKart(k, c, dt);
+      // Fin de efectos con duración (para sonidos y efectos de término).
+      const now = [k.shieldT, k.superT, k.inkT, k.cloudT, k.magnetT];
+      for (let i = 0; i < 5; i++) if (was[i] > 0 && now[i] <= 0) this.emit({ type: 'itemEnd', k, id: TIMED[i] });
     }
     this.collideKarts();
+    this.props.step(dt);
     this.stepProjectiles(dt);
     this.stepTraps(dt);
     this.stepBoxes(dt);
@@ -131,13 +139,14 @@ export class RaceSim {
   endRace() {
     // Los que no terminaron quedan ordenados por progreso, con tiempo estimado.
     const rest = this.karts.filter((k) => !k.finished).sort((a, b) => b.prog - a.prog);
+    this.finishOrder.sort((a, b) => a.finishTime - b.finishTime);
     let prev = this.finishOrder.length ? this.finishOrder[this.finishOrder.length - 1].finishTime : this.raceTime;
     for (const k of rest) {
       const remaining = this.laps * this.track.length - k.prog;
       const v = Math.max(15, k.P.maxSpeed * 0.75);
       k.finished = true;
       // El estimado respeta el orden por progreso (nunca más rápido que el de adelante).
-      k.finishTime = Math.max(this.raceTime + remaining / v, prev + 0.01);
+      k.finishTime = Math.max(this.raceTime + remaining / v + (k.penalty || 0), prev + 0.01);
       prev = k.finishTime;
       k.estimated = true;
       this.finishOrder.push(k);
@@ -429,8 +438,8 @@ export class RaceSim {
             this.emit({ type: 'kartBump', k: a, k2: b, impact: imp });
           }
         }
-        if (a.superT > 0 && b.superT <= 0) this.hit(b, a);
-        if (b.superT > 0 && a.superT <= 0) this.hit(a, b);
+        if (a.superT > 0 && b.superT <= 0) this.hit(b, a, 'hit', 'vientosur');
+        if (b.superT > 0 && a.superT <= 0) this.hit(a, b, 'hit', 'vientosur');
       }
     }
   }
@@ -481,7 +490,7 @@ export class RaceSim {
         k.lapStart = this.raceTime;
         if (lapNow >= this.laps) {
           k.finished = true;
-          k.finishTime = this.raceTime;
+          k.finishTime = this.raceTime + (k.penalty || 0);
           this.finishOrder.push(k);
           k.drift.on = false;
           this.emit({ type: 'finish', k, place: this.finishOrder.length });
@@ -562,17 +571,18 @@ export class RaceSim {
         }
         break;
       case 'jibia':
-        for (const o of this.ahead(k)) { if (o.shieldT > 0) { o.shieldT = 0; this.emit({ type: 'shield', k: o }); continue; } o.inkT = 4.5; this.emit({ type: 'inked', k: o }); }
+        for (const o of this.ahead(k)) { if (o.shieldT > 0) { o.shieldT = 0; this.emit({ type: 'shield', k: o }); continue; } o.inkT = 4.5; this.emit({ type: 'inked', k: o }); this.emit({ type: 'itemHit', k: o, id: 'jibia', by: k }); }
         break;
       case 'nube':
-        for (const o of this.ahead(k)) { o.cloudT = 5.5; this.emit({ type: 'clouded', k: o }); }
+        for (const o of this.ahead(k)) { o.cloudT = 5.5; this.emit({ type: 'clouded', k: o }); this.emit({ type: 'itemHit', k: o, id: 'nube', by: k }); }
         break;
       case 'iman': {
         const victims = this.ahead(k).filter((o) => o.item).sort((a, b) => b.rank - a.rank);
         const v = victims[0];
         if (v) {
           k.item = v.item; k.uses = v.uses; v.item = null; v.uses = 0;
-          this.emit({ type: 'stolen', k: v, by: k });
+          this.emit({ type: 'stolen', k: v, by: k, id: k.item });
+          this.emit({ type: 'itemHit', k: v, id: 'iman', by: k });
         }
         k.magnetT = 2;
         break;
@@ -581,9 +591,10 @@ export class RaceSim {
     }
   }
 
-  hit(k, by, kind = 'hit') {
+  hit(k, by, kind = 'hit', id = null) {
     if (k.fallT > 0 || k.superT > 0 || k.invulnT > 0) return false;
-    if (k.shieldT > 0) { k.shieldT = 0; k.invulnT = 0.5; this.emit({ type: 'shield', k }); return true; }
+    if (k.shieldT > 0) { k.shieldT = 0; k.invulnT = 0.5; this.emit({ type: 'shield', k, id }); return true; }
+    if (id) this.emit({ type: 'itemHit', k, id, by });
     k.spinT = 1.0; k.invulnT = 1.8; k.drift.on = false; k.boostT = 0;
     k.vx *= 0.35; k.vy *= 0.35;
     this.damage(k, 9);
@@ -621,7 +632,7 @@ export class RaceSim {
         if (k.z > 3 || k.fallT > 0) continue;
         if (Math.hypot(k.x - p.x, k.y - p.y) < k.cr + 1) {
           if (p.type === 'gaviota' && p.target && k !== p.target && p.age < 0.6) continue;
-          this.hit(k, p.owner, p.type === 'gaviota' ? 'gullHit' : 'hit');
+          this.hit(k, p.owner, p.type === 'gaviota' ? 'gullHit' : 'hit', p.type);
           p.life = 0;
           break;
         }
@@ -637,8 +648,8 @@ export class RaceSim {
         if (k.z > 1 || k.fallT > 0) continue;
         if (k === tr.owner && tr.age < 0.6) continue;
         if (Math.hypot(k.x - tr.x, k.y - tr.y) < tr.r + k.cr * 0.8) {
-          if (tr.type === 'aceite') { if (this.hit(k, tr.owner, 'oil')) tr.life = 0; }
-          else { if (k.superT > 0 || this.hit(k, tr.owner, 'cone')) { tr.life = 0; this.damage(k, 6); this.emit({ type: 'coneHit', x: tr.x, y: tr.y }); } }
+          if (tr.type === 'aceite') { if (this.hit(k, tr.owner, 'oil', 'aceite')) tr.life = 0; }
+          else { if (k.superT > 0 || this.hit(k, tr.owner, 'cone', 'conos')) { tr.life = 0; this.damage(k, 6); this.emit({ type: 'coneHit', k, x: tr.x, y: tr.y }); } }
         }
       }
     }
@@ -700,6 +711,29 @@ export class RaceSim {
         look *= 0.6;
       }
     }
+    // Esquiva autos, peatones y obstáculos que tenga en su camino.
+    let brake = false;
+    {
+      const sp = Math.max(4, speed);
+      const fx = Math.cos(k.h), fy = Math.sin(k.h);
+      let push = 0;
+      for (const hz of this.props.hazards()) {
+        const dx = hz.x - k.x, dy = hz.y - k.y;
+        if (Math.abs(dx) > 34 || Math.abs(dy) > 34) continue;
+        const fwd = dx * fx + dy * fy;
+        if (fwd < 0 || fwd > 8 + sp * 0.9) continue;
+        const lat = -dx * fy + dy * fx;
+        const need = hz.r + k.cr + 1.3;
+        if (Math.abs(lat) > need) continue;
+        const sgn = lat > 0.2 ? -1 : lat < -0.2 ? 1 : (ai.lane >= 0 ? 1 : -1);
+        push += sgn * (need - Math.abs(lat)) * (1.4 - fwd / (10 + sp));
+        if (hz.vx !== undefined && fwd < 6 + sp * 0.35 && Math.abs(lat) < need * 0.6) brake = true;
+      }
+      if (push) {
+        push = clamp(push, -5, 5);
+        tx += -fy * push * 1.6; ty += fx * push * 1.6;
+      }
+    }
     const want = Math.atan2(ty - k.y, tx - k.x);
     let err = angDiff(k.h, want);
     if (k.inkT > 0) err += Math.sin(this.time * 3 + ai.noise) * 0.25;
@@ -718,6 +752,7 @@ export class RaceSim {
       else if (k.drift.on) out.drift = true;
     }
     if (Math.abs(err) > 1.4 && speed > 10) out.throttle = 0.2;
+    if (brake && speed > 8) out.throttle = Math.min(out.throttle, 0);
     if (ai.sc && Math.abs(err) > 0.45 && speed > 14) out.throttle = speed > 22 ? -0.7 : 0;
 
     // Vigilante de progreso: si no avanza en 4 s, se rescata (evita quedar pegado para siempre).
