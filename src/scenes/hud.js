@@ -18,6 +18,8 @@ export class HudScene extends Phaser.Scene {
     const race = this.race;
     const nH = race.humans.length;
     this.msgs = [];
+    // Telón de carga: negro mientras se hornea el mapa de la salida; luego se desvanece.
+    this.cover = this.add.rectangle(0, 0, W, H, 0x0b0f03).setOrigin(0, 0).setDepth(1000);
     this.views = race.humans.map((k, i) => {
       const vx = nH === 1 ? 0 : i * (W / 2 + 1);
       const vw = nH === 1 ? W : W / 2 - 1;
@@ -115,6 +117,10 @@ export class HudScene extends Phaser.Scene {
     const dt = deltaMs / 1000;
     const race = this.race;
     if (!race || !race.sim) return;
+    if (this.cover && !race.loading && !this.coverFading) {
+      this.coverFading = true;
+      this.tweens.add({ targets: this.cover, alpha: 0, duration: 250, onComplete: () => { this.cover.destroy(); this.cover = null; } });
+    }
     const sim = race.sim;
 
     // Pausa
