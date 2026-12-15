@@ -8,16 +8,16 @@ export const WORLD = { w: 2700, h: 3300 };
 
 // Calles perpendiculares al río (x constante), de noroeste a sureste.
 export const XST = [
-  ['ROZAS', 700, 12], ['MAIPÚ', 820, 12], ['FREIRE', 940, 12], ['BARROS ARANA', 1060, 12],
-  ["O'HIGGINS", 1180, 16], ['SAN MARTÍN', 1300, 12], ['COCHRANE', 1420, 12], ['CHACABUCO', 1540, 16],
-  ['VÍCTOR LAMAS', 1660, 16],
+  ['ROZAS', 700, 12], ['MAIPÚ', 820, 12], ['FREIRE', 940, 12], ['BARROS ARANA', 1060, 18],
+  ["O'HIGGINS", 1180, 22], ['SAN MARTÍN', 1300, 12], ['COCHRANE', 1420, 12], ['CHACABUCO', 1540, 16],
+  ['VÍCTOR LAMAS', 1660, 22],
 ];
 // Calles paralelas al río (y constante), desde lejos del río hacia el río.
 export const YST = [
   ['PAICAVÍ', 600, 16], ['ONGOLMO', 720, 12], ['OROMPELLO', 840, 12], ['TUCAPEL', 960, 12],
-  ['CASTELLÓN', 1080, 12], ['COLO COLO', 1200, 12], ['ANÍBAL PINTO', 1320, 12], ['CAUPOLICÁN', 1440, 12],
+  ['CASTELLÓN', 1080, 18], ['COLO COLO', 1200, 12], ['ANÍBAL PINTO', 1320, 18], ['CAUPOLICÁN', 1440, 18],
   ['RENGO', 1560, 12], ['LINCOYÁN', 1680, 12], ['ANGOL', 1800, 12], ['SALAS', 1920, 12],
-  ['SERRANO', 2040, 12], ['PRAT', 2160, 16],
+  ['SERRANO', 2040, 12], ['PRAT', 2160, 20],
 ];
 
 export const ROTONDA = { x: 1660, y: 625, r: 26 };
@@ -187,8 +187,8 @@ export function buildWorld() {
   }
   // Diagonal Pedro Aguirre Cerda hasta la rotonda del Arco
   const diagEnd = [ROTONDA.x - 16.1, ROTONDA.y + 20.4];
-  line('sidewalk', [[1300, 1080], diagEnd], 24, 4);
-  line('road', [[1300, 1080], diagEnd], 16, 5, { name: 'DIAGONAL', avenue: true });
+  line('sidewalk', [[1300, 1080], diagEnd], 30, 4);
+  line('road', [[1300, 1080], diagEnd], 22, 5, { name: 'DIAGONAL', avenue: true });
   label('DIAGONAL P. AGUIRRE CERDA', 1420, 932, Math.atan2(diagEnd[1] - 1080, diagEnd[0] - 1300));
   // Explanada en la esquina entre la Diagonal y Víctor Lamas (sin edificio en la punta)
   poly('plaza', [[1622, 664], [1648, 644], [1656, 646], [1656, 700]], 4);
@@ -197,11 +197,11 @@ export function buildWorld() {
   circle('park', ROTONDA.x, ROTONDA.y, ROTONDA.r - 6, 6);
   circle('tower', ROTONDA.x, ROTONDA.y, 7, 7, { arch: true, name: 'ARCO UDEC' });
   // Costanera
-  line('road', [[250, 2260], [2300, 2260]], 16, 5, { name: 'COSTANERA', avenue: true });
+  line('road', [[250, 2260], [2300, 2260]], 22, 5, { name: 'COSTANERA', avenue: true });
   for (let x = 300; x < 2200; x += 260) label('COSTANERA', x, 2260, 0);
   // Puentes
-  line('bridge', [[650, 2252], [650, 2990]], 16, 5, { name: 'PUENTE LLACOLÉN' });
-  line('bridge', [[850, 2160], [850, 2990]], 16, 5, { name: 'PUENTE BICENTENARIO' });
+  line('bridge', [[650, 2252], [650, 2990]], 20, 5, { name: 'PUENTE LLACOLÉN' });
+  line('bridge', [[850, 2160], [850, 2990]], 20, 5, { name: 'PUENTE BICENTENARIO' });
   line('bridge', [[350, 2260], [350, 2990]], 14, 5, { name: 'PUENTE JUAN PABLO II' });
   line('raildeck', [[1150, 2252], [1150, 2990]], 7, 5, { name: 'PUENTE FERROVIARIO' });
   label('PUENTE LLACOLÉN', 650, 2450, Math.PI / 2, 5);
@@ -219,11 +219,11 @@ export function buildWorld() {
       for (const [a, b] of segs) line('rail', [[x + side * (hw + 0.4), a], [x + side * (hw + 0.4), b]], 1.2, 7);
     }
   };
-  rails(650, 8, [{ side: 1, y0: 2760, y1: 2795 }]);
-  rails(850, 8, [{ side: -1, y0: 2795, y1: 2860 }]);
+  rails(650, 10, [{ side: 1, y0: 2760, y1: 2795 }]);
+  rails(850, 10, [{ side: -1, y0: 2795, y1: 2860 }]);
   rails(350, 7, []);
   // Plataforma de servicio del Llacolén hacia la isla
-  rect('bridge', 657, 2760, 676, 2795, 5);
+  rect('bridge', 659, 2760, 678, 2795, 5);
   // San Pedro de la Paz
   line('road', [[300, 2990], [1250, 2990]], 14, 5, { name: 'SAN PEDRO DE LA PAZ' });
   for (let x = 330; x < 1240; x += 280) label('SAN PEDRO', x, 2990, 0);
@@ -239,7 +239,7 @@ export function buildWorld() {
   }
   // Camino al Mirador (Cerro Caracol)
   const cerroRoad = [[1660, 1200], [1780, 1200], [1860, 1150], [1760, 1080], [1800, 1010], [1960, 1000], [2060, 1060], [2120, 1110], [2280, 1180], [2330, 1330], [2220, 1420], [2300, 1540], [2180, 1660], [1980, 1700], [1780, 1720], [1660, 1720]];
-  line('road', cerroRoad, 11, 5, { name: 'CAMINO AL MIRADOR' });
+  line('road', cerroRoad, 15, 5, { name: 'CAMINO AL MIRADOR' });
   label('CAMINO AL MIRADOR', 1800, 1200, 0);
   label('CAMINO AL MIRADOR', 2010, 1030, 0.54);
   label('CAMINO AL MIRADOR', 2080, 1680, 3.0);
@@ -247,11 +247,11 @@ export function buildWorld() {
   circle('plaza', 2125, 1125, 22, 4, { name: 'MIRADOR ALEMÁN' });
   circle('tower', 2122, 1104 - 8, 4.5, 7, { mirador: true });
   // Sendero del bosque (atajo)
-  line('dirt', [[1860, 1150], [1872, 1080], [1880, 1005]], 7, 5, { name: 'SENDERO' });
+  line('dirt', [[1860, 1150], [1872, 1080], [1880, 1005]], 10, 5, { name: 'SENDERO' });
   // Galería (atajo del centro)
-  line('pave', [[1180, 1150], [1362, 1004]], 8, 5, { name: 'GALERÍA', gallery: true });
+  line('pave', [[1180, 1150], [1362, 1004]], 11, 5, { name: 'GALERÍA', gallery: true });
   // Atajo andén de la estación
-  line('pave', [[950, 2160], [1000, 2205], [1045, 2260]], 10, 5, { name: 'ANDÉN' });
+  line('pave', [[950, 2160], [1000, 2205], [1045, 2260]], 13, 5, { name: 'ANDÉN' });
   // Caminos interiores UdeC
   line('pave', [[ROTONDA.x + ROTONDA.r, ROTONDA.y], [2200, 625]], 8, 5);
   line('pave', [[1900, 300], [1900, 740]], 8, 5);
@@ -310,7 +310,7 @@ export function buildWorld() {
   for (let x = 270; x < 2290; x += 24) { deco('lamp', x, 2250); deco('lamp', x + 12, 2270.5); }
   for (let x = 280; x < 690; x += 30) deco('flowers', x, 2230, { w: 8, h: 5, seed: Math.floor(x / 30), round: true });
   // Faroles de los puentes (por fuera de la baranda)
-  for (let y = 2300; y < 2990; y += 30) { for (const bx of [650, 850]) { deco('lamp', bx - 9.6, y); deco('lamp', bx + 9.6, y + 15); } deco('lamp', 350 - 8.6, y); deco('lamp', 350 + 8.6, y + 15); }
+  for (let y = 2300; y < 2990; y += 30) { for (const bx of [650, 850]) { deco('lamp', bx - 11.6, y); deco('lamp', bx + 11.6, y + 15); } deco('lamp', 350 - 8.6, y); deco('lamp', 350 + 8.6, y + 15); }
 
   // ---------- Pasos de cebra y autos estacionados en el centro ----------
   for (const [xn, x, wx] of XST) {
@@ -324,12 +324,14 @@ export function buildWorld() {
     }
   }
   for (const [, x, w] of XST) {
+    if (w >= 18) continue; // calles del circuito: sin autos estacionados, más abiertas
     for (let j = 0; j < YST.length - 1; j++) {
       const ya = YST[j][1] + YST[j][2] / 2 + 8, yb = YST[j + 1][1] - YST[j + 1][2] / 2 - 8;
       for (const side of [-1, 1]) for (let y = ya; y < yb; y += 5.4) if (D() < 0.42 && Math.hypot(x - ROTONDA.x, y - ROTONDA.y) > ROTONDA.r + 14) deco('car', x + side * (w / 2 - 1.3), y + 2.1, { c: Math.floor(D() * 8), vert: true, r: 4 });
     }
   }
   for (const [, y, w] of YST) {
+    if (w >= 18) continue;
     for (let i = 0; i < XST.length - 1; i++) {
       const xa = XST[i][1] + XST[i][2] / 2 + 8, xb = XST[i + 1][1] - XST[i + 1][2] / 2 - 8;
       for (const side of [-1, 1]) for (let x = xa; x < xb; x += 5.4) if (D() < 0.42) deco('car', x + 2.1, y + side * (w / 2 - 1.3), { c: Math.floor(D() * 8), vert: false, r: 4 });
