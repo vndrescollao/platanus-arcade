@@ -794,7 +794,7 @@ export function drawSpecial(ctx, sp) {
 // Se reparte en pasos cortos (prewarmStep) mientras se navegan los menús.
 function* prewarmGen(ctx) {
   canopyPattern(ctx); yield;
-  for (const kind of ['platano', 'pine', 'euca', 'palm', 'jaca', 'rose', 'bush']) {
+  for (const kind of ['platano', 'pine', 'euca', 'palm', 'jaca', 'rose', 'bush', 'sakura']) {
     for (let R = 9; R <= 33; R++) { for (let v = 0; v < 4; v++) treeSprite(kind, R / PXM, PXM, v); yield; }
   }
   for (let c = 0; c < 8; c++) { carSprite(c, true); carSprite(c, false); }

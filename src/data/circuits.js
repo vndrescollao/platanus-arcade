@@ -4,6 +4,7 @@
 import { ROTONDA } from '../world/map.js';
 import { IS } from '../world/isla.js';
 import { VP } from '../world/valpo.js';
+import { TK } from '../world/tokio.js';
 
 function ring(cx, cy, r, a0, a1, step) {
   const pts = [];
@@ -264,6 +265,53 @@ export const CIRCUITS = [
     ramps: [{ x: 902, y: 1226, a: 207, w: 14, l: 5 }],
     items: [[696, 813], [1140, 803], [1562, 1067], [1418, 1220], [955, 1254], [846, 1086]],
   },
+  {
+    id: 'shibuya',
+    world: 'tokio',
+    name: 'SHIBUYA',
+    place: 'Tokio · Cruce de Shibuya · Dogenzaka · Callejón',
+    color: '#ff3e8a',
+    laps: 3,
+    width: 14,
+    route: TK.shibuya,
+    shortcuts: [
+      { name: 'YOKOCHO', pts: TK.yokocho, width: 8, risky: true },
+    ],
+    boosts: [[300, 520, 0], [780, 640, 90], [500, 940, 180]],
+    ramps: [],
+    items: [[640, 520], [780, 700], [700, 760], [640, 860], [440, 940], [360, 860], [220, 640]],
+  },
+  {
+    id: 'asakusa',
+    world: 'tokio',
+    name: 'ASAKUSA',
+    place: 'Tokio · Templo · Nakamise · Río Sumida',
+    color: '#ff8ab4',
+    laps: 3,
+    width: 14,
+    route: TK.asakusa,
+    shortcuts: [
+      { name: 'NAKAMISE', pts: TK.nakamise, width: 9, risky: true },
+    ],
+    boosts: [[1960, 650, 0], [2060, 420, -90], [1700, 200, 180]],
+    ramps: [],
+    items: [[1540, 650], [1800, 650], [2060, 560], [2060, 300], [1960, 200], [1540, 200], [1450, 420]],
+  },
+  {
+    id: 'odaiba',
+    world: 'tokio',
+    name: 'ODAIBA',
+    place: 'Tokio · Bahía · Puente colgante · Rueda gigante',
+    color: '#3ae0ff',
+    laps: 3,
+    width: 16,
+    route: TK.odaiba,
+    shortcuts: [
+      { name: 'PARQUE', pts: TK.parque, width: 9, risky: true },
+    ],
+    boosts: [[1300, 1060, 0], [1700, 1200, 90], [1108, 1223, -143]],
+    ramps: [],
+    items: [[1200, 1060], [1600, 1060], [1700, 1450], [1480, 1560], [1260, 1450], [1005, 1144], [930, 990]],
+  },
 ];
-
 export const circuitById = (id) => CIRCUITS.find((c) => c.id === id) || CIRCUITS[0];

@@ -9,6 +9,9 @@
 //   lifts:  [{ a: [x, y], b: [x, y], period }]   dos carros que suben y bajan contrapesados
 //   turtles: [[x, y]]                    tortugas marinas que nadan en círculos
 //   falls:  [{ x, y, w, h }]             cascada con chorros que caen
+//   petals: [{ x0, y0, x1, y1, n }]      pétalos de cerezo que caen girando en esa zona
+//   wheel:  { x, y, R, period }          rueda gigante con cabinas de colores que gira
+//   trains[].color: 'yamanote' para el tren verde de Tokio (por defecto el azul y rojo de la costa)
 // Si el mundo trae world.isWater(x, y), los destellos lo usan en vez de las zonas rectangulares.
 // Todo se dibuja con sprites de Phaser a 6 px por metro y se oculta lejos de las cámaras.
 import { PXM } from '../config.js';
@@ -89,14 +92,15 @@ function flagCanvas(f) {
     for (let y = 0; y < 8; y++) set(0, y, '#5a5a6a');
   });
 }
-function trainCanvas(len) {
+function trainCanvas(len, color) {
   const W = Math.round(len * PXM), H = 18;
+  const [s1, s2] = color === 'yamanote' ? ['#2fa84a', '#9ae64a'] : ['#2552b8', '#ef3e4a'];
   return make(W, H, (set) => {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       let c = '#f4f6fa';
       if (y === 0 || y === H - 1 || x === 0 || x === W - 1) c = '#8a94a4';
-      else if (y === 3 || y === H - 4) c = '#2552b8';
-      else if (y === 4 || y === H - 5) c = '#ef3e4a';
+      else if (y === 3 || y === H - 4) c = s1;
+      else if (y === 4 || y === H - 5) c = s2;
       if (x % 24 === 10 && y > 5 && y < H - 6) c = '#bfeaff';
       if ((x < 4 || x > W - 5) && y > 3 && y < H - 4) c = VC.glassD;
       set(x, y, c);
@@ -124,6 +128,32 @@ function fallsCanvas(w, h, f) {
       const k = (y + f * 4 + (x * 7) % 11) % 12;
       if (k < 5) set(x, y, k < 2 ? '#ffffff' : '#bff8ff', 200);
     }
+  });
+}
+function petalCanvas(f) {
+  return make(3, 3, (set) => {
+    if (f === 0) { set(0, 1, '#ffc8da'); set(1, 1, '#ffffff'); set(2, 1, '#ff9ec0'); }
+    else if (f === 1) { set(1, 0, '#ffc8da'); set(1, 1, '#ffe4ee'); set(1, 2, '#ff9ec0'); }
+    else { set(0, 0, '#ffc8da'); set(1, 1, '#ffffff'); set(2, 2, '#ff9ec0'); }
+  });
+}
+// Rueda gigante vista de frente: aro blanco con rayos y cabinas de colores (las cabinas giran aparte).
+function wheelCanvas(R) {
+  const P = Math.round(R * PXM), S = 2 * P + 6, c = S / 2;
+  return make(S, S, (set) => {
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+      if (Math.abs(d - P) < 1.6) set(x, y, d > P ? '#c8d2e0' : '#ffffff');
+      else if (Math.abs(d - P * 0.92) < 0.8) set(x, y, '#ff7eb6');
+    }
+    for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; for (let r = 4; r < P * 0.92; r += 0.5) set(c + Math.cos(a) * r, c + Math.sin(a) * r, k % 2 ? '#e8eef6' : '#ffffff'); }
+    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (Math.hypot(x, y) < 4.5) set(c + x, c + y, Math.hypot(x, y) < 2 ? '#ffd23f' : '#9aa6b8');
+  });
+}
+function cabinCanvas(i) {
+  const col = ['#ff7eb6', '#3ae0ff', '#ffd23f', '#7cff6a', '#ff8a3d', '#b892ff'][i % 6];
+  return make(7, 8, (set) => {
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 7; x++) { const d = Math.hypot((x - 3) / 3.5, (y - 4) / 4); if (d <= 1) set(x, y, d > 0.8 ? shade(col) : y > 2 && y < 5 && x > 0 && x < 6 ? '#bfeaff' : col); }
   });
 }
 function liftCanvas() {
@@ -169,7 +199,7 @@ export class Ambient {
     this.lions = (A.lions || []).map(([x, y], i) => ({ x, y, ph: i * 2.3, img: add(x, y, 'amb-lion0', 0.9) }));
     this.flags = (A.flags || []).map((f, i) => ({ ...f, ph: i, img: add(f.x, f.y, 'amb-flag0', 7.5).setOrigin(0, 0.5) }));
     this.trains = (A.trains || []).map((t, i) => {
-      const key = tex(scene, 'amb-train' + t.len, () => trainCanvas(t.len));
+      const key = tex(scene, 'amb-train' + t.len + (t.color || ''), () => trainCanvas(t.len, t.color));
       const cars = [];
       for (let k = 0; k < (t.cars || 2); k++) cars.push(add(0, 0, key, 2.6));
       return { ...t, ph: i * 0.37, cars };
@@ -178,6 +208,20 @@ export class Ambient {
     this.lifts = (A.lifts || []).map((l) => ({ ...l, c1: add(l.a[0], l.a[1], 'amb-lift', 2.6), c2: add(l.b[0], l.b[1], 'amb-lift', 2.6) }));
     for (let f = 0; f < 2; f++) tex(scene, 'amb-turtle' + f, () => turtleCanvas(f));
     this.turtles = (A.turtles || []).map(([x, y], i) => ({ x0: x, y0: y, ph: i * 1.9, r: 5 + (i % 3) * 3, img: add(x, y, 'amb-turtle0', 0.7) }));
+    for (let f = 0; f < 3; f++) tex(scene, 'amb-petal' + f, () => petalCanvas(f));
+    this.petals = [];
+    for (const z of A.petals || []) for (let i = 0; i < z.n; i++) {
+      const x = z.x0 + r() * (z.x1 - z.x0), y = z.y0 + r() * (z.y1 - z.y0);
+      this.petals.push({ z, x, y, ph: r() * 6, sp: 1.5 + r() * 2, img: add(x, y, 'amb-petal0', 8.2) });
+    }
+    this.wheel = null;
+    if (A.wheel) {
+      const W = A.wheel;
+      const key = tex(scene, 'amb-wheel' + W.R, () => wheelCanvas(W.R));
+      const cabins = [];
+      for (let k = 0; k < 16; k++) cabins.push(add(W.x, W.y, tex(scene, 'amb-cabin' + (k % 6), () => cabinCanvas(k)), 8.4));
+      this.wheel = { ...W, img: add(W.x, W.y, key, 8.3), cabins };
+    }
     this.falls = (A.falls || []).map((fa, i) => {
       for (let f = 0; f < 3; f++) tex(scene, `amb-falls${i}-${f}`, () => fallsCanvas(fa.w, fa.h, f));
       return { i, img: add(fa.x, fa.y, `amb-falls${i}-0`, 2.7).setAlpha(0.85) };
@@ -236,6 +280,18 @@ export class Ambient {
       tu.img.setPosition(x, y).setRotation(a + Math.PI).setTexture('amb-turtle' + (Math.sin(t * 3 + tu.ph) > 0 ? 1 : 0));
     }
     for (const fa of this.falls) fa.img.setTexture(`amb-falls${fa.i}-${Math.floor(t * 8) % 3}`);
+    for (const p of this.petals) {
+      // caen en diagonal con el viento, se mecen y reaparecen arriba de la zona
+      p.x += (1.2 + Math.sin(t * 1.3 + p.ph) * 1.4) * dt; p.y += p.sp * dt;
+      const z = p.z;
+      if (p.y > z.y1) p.y = z.y0; if (p.x > z.x1) p.x = z.x0;
+      p.img.setPosition(p.x, p.y).setTexture('amb-petal' + (Math.floor(t * 3 + p.ph) % 3));
+    }
+    if (this.wheel) {
+      const W = this.wheel, a = (t / W.period) * Math.PI * 2;
+      W.img.setRotation(a);
+      W.cabins.forEach((c, k) => { const b = a + (k / W.cabins.length) * Math.PI * 2; c.setPosition(W.x + Math.cos(b) * W.R, W.y + Math.sin(b) * W.R); });
+    }
     for (const l of this.lifts) {
       const u = (Math.sin((t / l.period) * Math.PI * 2) + 1) / 2;
       l.c1.setPosition(l.a[0] - 1.3 + (l.b[0] - l.a[0]) * u, l.a[1] + (l.b[1] - l.a[1]) * u);
@@ -244,7 +300,7 @@ export class Ambient {
   }
 
   destroy() {
-    const all = [...this.sparks.map((s) => s.img), ...this.gulls.flatMap((g) => [g.img, g.sh]), ...this.boats.map((b) => b.img), ...this.lions.map((l) => l.img), ...this.flags.map((f) => f.img), ...this.trains.flatMap((t) => t.cars), ...this.lifts.flatMap((l) => [l.c1, l.c2]), ...this.turtles.map((tu) => tu.img), ...this.falls.map((fa) => fa.img)];
+    const all = [...this.sparks.map((s) => s.img), ...this.gulls.flatMap((g) => [g.img, g.sh]), ...this.boats.map((b) => b.img), ...this.lions.map((l) => l.img), ...this.flags.map((f) => f.img), ...this.trains.flatMap((t) => t.cars), ...this.lifts.flatMap((l) => [l.c1, l.c2]), ...this.turtles.map((tu) => tu.img), ...this.falls.map((fa) => fa.img), ...this.petals.map((p) => p.img), ...(this.wheel ? [this.wheel.img, ...this.wheel.cabins] : [])];
     for (const o of all) o.destroy();
   }
 }

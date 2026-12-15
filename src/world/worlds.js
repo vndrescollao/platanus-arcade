@@ -8,12 +8,14 @@
 import { buildWorld, WORLD } from './map.js';
 import { buildValpo } from './valpo.js';
 import { buildIsla } from './isla.js';
+import { buildTokio } from './tokio.js';
 import { ChunkRenderer, drawOverview } from './render.js';
 
 const BUILDERS = {
   conce: { name: 'CONCEPCIÓN', build: buildWorld },
   valpo: { name: 'VALPARAÍSO', build: buildValpo },
   isla: { name: 'ISLA', build: buildIsla },
+  tokio: { name: 'TOKIO', build: buildTokio },
 };
 const cache = {};
 
