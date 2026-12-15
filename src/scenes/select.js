@@ -4,6 +4,7 @@ import { W, H, PAL, DIFFICULTIES, LAPS_OPTIONS } from '../config.js';
 import { game, saveGame } from '../state.js';
 import { inputs } from '../input.js';
 import { CIRCUITS, circuitById } from '../data/circuits.js';
+import { CUPS, cupById, newCup } from '../data/cups.js';
 import { drawOverview } from '../world/render.js';
 import { getTrack } from './race.js';
 import { txt, setTxt, panel } from '../ui.js';
@@ -34,6 +35,13 @@ export class SelectScene extends Phaser.Scene {
     }));
     this.loading = txt(this, W / 2, H - 20, '', PAL.lime, 1, 0.5, 0);
     this.refresh();
+    // En modo copa, la vista previa recorre los circuitos de la copa.
+    this.prevI = 0;
+    this.time.addEvent({ delay: 1600, loop: true, callback: () => {
+      if (game.mode !== 'cup') return;
+      this.prevI++;
+      this.refresh();
+    } });
     window.__turbo.scene = 'select';
   }
 
@@ -72,16 +80,17 @@ export class SelectScene extends Phaser.Scene {
 
   refresh() {
     const cup = game.mode === 'cup';
-    const c = circuitById(game.circuit);
+    const cupDef = cupById(game.cupId);
+    const c = circuitById(cup ? cupDef.order[this.prevI % cupDef.order.length] : game.circuit);
     this.map.setTexture(this.mapTex(c.id));
-    setTxt(this.cname, cup ? 'COPA CONCE' : c.name);
+    setTxt(this.cname, cup ? cupDef.name : c.name);
     let len = 0;
     for (let i = 0; i < c.route.length; i++) { const a = c.route[i], b = c.route[(i + 1) % c.route.length]; len += Math.hypot(b[0] - a[0], b[1] - a[1]); }
-    setTxt(this.cinfo, cup ? CIRCUITS.map((x) => x.name).join(' · ') : (len / 1000).toFixed(1).replace('.', ',') + ' KM · ' + c.shortcuts.length + ' ATAJOS');
+    setTxt(this.cinfo, cup ? cupDef.order.map((id) => (id === c.id ? '▶' : '') + circuitById(id).name).join(' · ') : (len / 1000).toFixed(1).replace('.', ',') + ' KM · ' + c.shortcuts.length + ' ATAJOS');
     const rec = game.records[c.id];
     setTxt(this.crec, !cup && rec && isFinite(rec.lap) ? 'RÉCORD VUELTA ' + fmtTime(rec.lap) + ' ' + rec.lapBy : '');
     const vals = {
-      circuit: cup ? '3 CIRCUITOS' : c.name, mode: cup ? 'COPA' : 'CARRERA', diff: DIFFICULTIES[game.difficulty].name,
+      circuit: cup ? cupDef.name : c.name, mode: cup ? 'COPA' : 'CARRERA', diff: DIFFICULTIES[game.difficulty].name,
       wear: game.wear ? 'SÍ' : 'NO', laps: String(game.laps), go: '',
     };
     this.rows.forEach((r, i) => {
@@ -99,7 +108,9 @@ export class SelectScene extends Phaser.Scene {
     const key = ROWS[this.row];
     const cyc = (arr, cur) => arr[(arr.indexOf(cur) + dir + arr.length) % arr.length];
     if (key === 'circuit' && game.mode !== 'cup') game.circuit = cyc(CIRCUITS.map((c) => c.id), game.circuit);
-    else if (key === 'mode') game.mode = game.mode === 'cup' ? 'race' : 'cup';
+    else if (key === 'circuit' && CUPS.length > 1) { game.cupId = cyc(CUPS.map((c) => c.id), cupById(game.cupId).id); this.prevI = 0; }
+    else if (key === 'circuit') return false;
+    else if (key === 'mode') { game.mode = game.mode === 'cup' ? 'race' : 'cup'; this.prevI = 0; }
     else if (key === 'diff') game.difficulty = (game.difficulty + dir + 3) % 3;
     else if (key === 'wear') game.wear = !game.wear;
     else if (key === 'laps') game.laps = cyc(LAPS_OPTIONS, game.laps);
@@ -128,10 +139,11 @@ export class SelectScene extends Phaser.Scene {
     sfx.ok();
     saveGame();
     this.starting = true;
-    game.cup = game.mode === 'cup' ? { order: CIRCUITS.map((c) => c.id), index: 0, points: {} } : null;
+    game.cup = game.mode === 'cup' ? newCup(cupById(game.cupId)) : null;
     const id = game.cup ? game.cup.order[0] : game.circuit;
     setTxt(this.loading, 'PREPARANDO PISTA');
     // Construye la superficie de la pista (puede tardar unos ms) antes de cambiar de escena.
     this.time.delayedCall(30, () => { getTrack(this, id); this.scene.start('race'); });
   }
 }
+
