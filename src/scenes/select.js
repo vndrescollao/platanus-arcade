@@ -1,39 +1,43 @@
 // Selección de circuito y reglas: modo, dificultad, desgaste y vueltas.
 import Phaser from 'phaser';
-import { W, H, PAL, DIFFICULTIES, LAPS_OPTIONS } from '../config.js';
+import { W, H, DIFFICULTIES, LAPS_OPTIONS } from '../config.js';
 import { game, saveGame } from '../state.js';
 import { inputs } from '../input.js';
 import { CIRCUITS, circuitById } from '../data/circuits.js';
 import { CUPS, cupById, newCup } from '../data/cups.js';
 import { worldFor, overviewOf } from '../world/worlds.js';
 import { getTrack } from './race.js';
-import { txt, setTxt, panel } from '../ui.js';
+import { txt, setTxt } from '../ui.js';
+import { C, CSS, themeBg, lacePanel, ribbon } from '../theme.js';
 import { sfx, playMusic } from '../audio.js';
 import { fmtTime } from '../util.js';
 
 const ROWS = ['circuit', 'mode', 'diff', 'wear', 'laps', 'go'];
 const NAMES = { circuit: 'CIRCUITO', mode: 'MODO', diff: 'DIFICULTAD', wear: 'DESGASTE', laps: 'VUELTAS', go: 'CORRER' };
 const MAP = 196;
+const Y0 = 48, DY = 38;
 
 export class SelectScene extends Phaser.Scene {
   constructor() { super('select'); }
 
   create() {
     playMusic('menu');
-    this.cameras.main.setBackgroundColor(PAL.bg);
+    themeBg(this, W, H);
     this.row = ROWS.length - 1;
     this.starting = false;
-    const g = this.add.graphics();
-    panel(g, 22, 22, MAP + 8, MAP + 8, PAL.panel, PAL.lime);
-    this.map = this.add.image(26, 26, 'dot').setOrigin(0, 0);
-    this.cname = txt(this, 26 + MAP / 2 + 4, 244, '', PAL.lime, 2, 0.5, 0);
-    this.cinfo = txt(this, 26 + MAP / 2 + 4, 266, '', PAL.slate, 1, 0.5, 0);
-    this.crec = txt(this, 26 + MAP / 2 + 4, 280, '', PAL.slate, 1, 0.5, 0);
+    lacePanel(this, 22, 20, MAP + 8, MAP + 8);
+    this.map = this.add.image(26, 24, 'dot').setOrigin(0, 0);
+    this.cname = txt(this, 26 + MAP / 2, 250, '', C.berry, 2, 0.5, 0.5);
+    this.cinfo = txt(this, 26 + MAP / 2, 270, '', C.ink, 1, 0.5, 0.5);
+    this.crec = txt(this, 26 + MAP / 2, 284, '', C.berry, 1, 0.5, 0.5);
+    this.add.image(204, 236, 'th-copihue').setOrigin(0, 0).setScale(2);
+    lacePanel(this, 252, 20, 368, ROWS.length * DY + 18);
+    this.band = ribbon(this, 436, 0, 336, 22);
     this.rows = ROWS.map((r, i) => ({
-      label: txt(this, 272, 50 + i * 34, NAMES[r], PAL.slate, 2),
-      val: txt(this, W - 24, 50 + i * 34, '', PAL.white, 2, 1, 0),
+      label: r === 'go' ? txt(this, 436, Y0 + i * DY, NAMES[r], C.ink, 2, 0.5, 0.5) : txt(this, 272, Y0 + i * DY, NAMES[r], C.ink, 2, 0, 0.5),
+      val: txt(this, 600, Y0 + i * DY, '', C.berry, 2, 1, 0.5),
     }));
-    this.loading = txt(this, W / 2, H - 20, '', PAL.lime, 1, 0.5, 0);
+    this.loading = txt(this, W / 2, H - 10, '', C.berry, 1, 0.5, 0.5);
     this.refresh();
     // En modo copa, la vista previa recorre los circuitos de la copa.
     this.prevI = 0;
@@ -69,11 +73,11 @@ export class SelectScene extends Phaser.Scene {
         }
       }
     };
-    for (const s of c.shortcuts) plot(s.pts, '#ff6ec7', false);
-    plot(c.route, '#e1ff00', true);
+    for (const s of c.shortcuts) plot(s.pts, CSS.violet, false);
+    plot(c.route, CSS.rose, true);
     const [sx, sy] = c.route[0];
-    ctx.fillStyle = '#f7ffd8'; ctx.fillRect(Math.floor((sx - ox) * sc) - 3, Math.floor((sy - oy) * sc) - 3, 7, 7);
-    ctx.fillStyle = '#0b0f03'; ctx.fillRect(Math.floor((sx - ox) * sc) - 1, Math.floor((sy - oy) * sc) - 1, 3, 3);
+    ctx.fillStyle = CSS.white; ctx.fillRect(Math.floor((sx - ox) * sc) - 3, Math.floor((sy - oy) * sc) - 3, 7, 7);
+    ctx.fillStyle = CSS.ink; ctx.fillRect(Math.floor((sx - ox) * sc) - 1, Math.floor((sy - oy) * sc) - 1, 3, 3);
     this.textures.addCanvas(key, cv);
     return key;
   }
@@ -93,14 +97,15 @@ export class SelectScene extends Phaser.Scene {
       circuit: cup ? cupDef.name : c.name, mode: cup ? 'COPA' : 'CARRERA', diff: DIFFICULTIES[game.difficulty].name,
       wear: game.wear ? 'SÍ' : 'NO', laps: String(game.laps), go: '',
     };
+    this.band.setY(Y0 + this.row * DY - 13);
     this.rows.forEach((r, i) => {
       const on = i === this.row;
       const key = ROWS[i];
-      r.label.setTint(on ? PAL.lime : PAL.slate);
-      if (key === 'go') { setTxt(r.label, on ? '▶ CORRER' : 'CORRER'); setTxt(r.val, ''); return; }
+      r.label.setTint(on ? C.white : C.ink);
+      if (key === 'go') { setTxt(r.val, ''); return; }
       const dis = key === 'circuit' && cup;
       setTxt(r.val, on && !dis ? '◀ ' + vals[key] + ' ▶' : vals[key]);
-      r.val.setTint(on ? PAL.white : PAL.slate);
+      r.val.setTint(on ? C.white : C.berry);
     });
   }
 
